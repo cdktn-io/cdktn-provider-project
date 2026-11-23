@@ -53,20 +53,24 @@ const AUDIT_LEVEL = "high";
  * own, with trusted publishing and an audit gate on their own releases, it buys
  * nothing that we do not already control.
  *
- * `cdktn` and `cdktn-cli` are here for the same reason: a provider repo has to
- * be able to rebuild against a freshly released CDKTN, especially after a major
- * one. They are also version-pinned together by `CdktfConfig`, so excluding one
- * without the other would only half-apply.
+ * `cdktn` and `cdktn-cli` are both here because `CdktfConfig` version-pins them
+ * together, so exempting one would only half-apply.
+ *
+ * The scope pattern rather than the individual sibling names, because cdktn-cli
+ * pins its `@cdktn` siblings exactly -- 0.25.1 requires @cdktn/hcl2json@0.25.1 --
+ * so exempting the CLI while gating what it pins leaves no version satisfying
+ * both, and resolution fails with ERR_PNPM_NO_MATURE_MATCHING_VERSION rather than
+ * falling back to an older pair. The pattern also covers every
+ * `@cdktn/provider-*` and anything else later published under the scope, which
+ * therefore skips the cooldown from its first release -- the hand-published
+ * `@cdktn/provider-<name>@0.0.0` placeholders included.
  *
  * pnpm honours this from `pnpm-workspace.yaml` even though `minimumReleaseAge`
- * itself arrives on the command line; it matches on package name and applies to
- * every version of that package. Everything not listed here stays gated.
+ * itself arrives on the command line; it matches names and scope patterns alike.
+ * Everything not listed stays gated, third-party transitives of the exempt
+ * packages included.
  */
-const MINIMUM_RELEASE_AGE_EXCLUDE = [
-  "@cdktn/provider-project",
-  "cdktn",
-  "cdktn-cli",
-];
+const MINIMUM_RELEASE_AGE_EXCLUDE = ["@cdktn/*", "cdktn", "cdktn-cli"];
 
 /**
  * The `projen` range written into a generated provider's `package.json`.

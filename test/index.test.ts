@@ -697,15 +697,19 @@ test("first-party packages are exempt from the upgrade cooldown", () => {
       },
     ])
   );
-  expect(workspace.minimumReleaseAgeExclude).toEqual([
-    "@cdktn/provider-project",
-    "cdktn",
-    "cdktn-cli",
-  ]);
+  // The whole scope, not the individual names: cdktn-cli pins its @cdktn siblings
+  // exactly, so exempting the CLI while gating what it pins leaves nothing that
+  // satisfies both and resolution fails outright.
+  const exclude: string[] = workspace.minimumReleaseAgeExclude;
+  expect(exclude).toEqual(["@cdktn/*", "cdktn", "cdktn-cli"]);
 
-  // The waiver is first-party only -- everything else still waits out the cooldown.
-  expect(workspace.minimumReleaseAgeExclude).not.toContain("projen");
-  expect(workspace.minimumReleaseAgeExclude).not.toContain("constructs");
+  // Holds as the list grows, which the exact match above does not: the waiver
+  // never widens past the first-party scope, so third-party transitives of the
+  // exempt packages keep waiting out the cooldown.
+  expect(exclude).not.toContain("*");
+  expect(
+    exclude.filter((e) => e.includes("*") && !e.startsWith("@cdktn/"))
+  ).toEqual([]);
 });
 
 test("transitive packages with advisories get upgraded after a dep upgrade", () => {
