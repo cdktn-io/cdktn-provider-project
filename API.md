@@ -4,6 +4,8 @@
 
 ### CdktnProviderProject <a name="CdktnProviderProject" id="@cdktn/provider-project.CdktnProviderProject"></a>
 
+- *Implements:* constructs.IConstruct, constructs.IDependable
+
 #### Initializers <a name="Initializers" id="@cdktn/provider-project.CdktnProviderProject.Initializer"></a>
 
 ```typescript
