@@ -25,12 +25,15 @@ jobs:
       should_upgrade: ${{ steps.latest_version.outputs.is_newer }}
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       - name: Setup Node.js
+        id: setup_node_js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: 22.11.0
       - name: Install
+        id: install
         run: pnpm install --frozen-lockfile
       - name: Get current JSII version
         id: current_version
@@ -45,6 +48,7 @@ jobs:
           echo "CURRENT_JSII_VERSION_MINOR=$CURRENT_VERSION_MINOR" >> $GITHUB_ENV
           echo "value=$CURRENT_VERSION" >> $GITHUB_OUTPUT
       - name: Get the earliest supported JSII version whose EOS date is at least a month away
+        id: get_the_earliest_supported_jsii_version_whose_eos_date_is_at_least_a_month_away
         if: ${{ ! inputs.version }}
         uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd
         with:
@@ -52,6 +56,7 @@ jobs:
             const script = require('./projenrc/scripts/check-jsii-versions.js')
             await script({github, context, core})
       - name: Save the manually-input version to environment variables for comparison
+        id: save_the_manually-input_version_to_environment_variables_for_comparison
         if: ${{ inputs.version }}
         env:
           NEW_VERSION: ${{ inputs.version }}
@@ -82,14 +87,18 @@ jobs:
     if: always() && needs.version.outputs.should_upgrade
     steps:
       - name: Checkout
+        id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
       - name: Setup Node.js
+        id: setup_node_js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
           node-version: 22.11.0
       - name: Install
+        id: install
         run: pnpm install --frozen-lockfile
       - name: Run upgrade script
+        id: run_upgrade_script
         run: projenrc/scripts/update-jsii-typescript.sh ${{ needs.version.outputs.latest }}
       - name: Generate token
         id: generate_token
@@ -103,6 +112,7 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: echo "id=$(gh api "/users/${{ steps.app-token.outputs.app-slug }}[bot]" --jq .id)" >> "$GITHUB_OUTPUT"
       - name: Create Pull Request
+        id: create_pull_request
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1
         with:
           base: main
