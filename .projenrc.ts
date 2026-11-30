@@ -6,8 +6,8 @@
 import { cdk, github, JsonPatch } from "projen";
 import {
   NodePackageManager,
-  PnpmWorkspaceYamlSchemaNodeLinker,
   UpgradeDependenciesSchedule,
+  PnpmWorkspaceYamlSchemaNodeLinker,
 } from "projen/lib/javascript";
 import { UpgradeJSIIAndTypeScript } from "./projenrc/upgrade-jsii-typescript";
 import { UpgradeNode } from "./projenrc/upgrade-node";
@@ -55,7 +55,7 @@ const project = new cdk.JsiiProject({
   // which is what jsii wants (JSII6) and is what CI then compiles against. Keep
   // the projen floor at the version the fleet resolves -- upgrade-main takes
   // latest, so a floor that lags means CI tests something no provider repo runs.
-  peerDeps: ["projen@^0.101.20", "constructs@^10.5.0"],
+  peerDeps: ["projen@^0.104.27", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
   // shells out to `npm pack`, which follows those symlinks and emits `..`-escaping

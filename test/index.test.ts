@@ -767,7 +767,14 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // `pnpm update` has nothing in range that clears the cooldown -- the whole task
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
-  expect(range).toMatch(/^>=\d+\.\d+\.0 <\d+\.0\.0$/);
+  // One minor wide, not one major: this template is compiled against the projen it
+  // pins, and projen 0.105 dropped an API src/index.ts uses. The old <major+1>
+  // bound let the fleet resolve it and broke synthesis on 32 of 33 repos.
+  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.(\d+)\.0$/);
+  const [floor, ceil] = range.split(" ");
+  expect(Number(ceil.replace("<", "").split(".")[1])).toBe(
+    Number(floor.replace(">=", "").split(".")[1]) + 1
+  );
 
   // The upper bound matters as much as the floor: setting `projenVersion` takes
   // projen out of the ncu `--target=minor` step, which only rewrites deps
