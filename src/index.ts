@@ -33,6 +33,10 @@ import {
   PUBLISH_GO_MODULES_SCRIPT,
   PublishGoModulesScriptFile,
 } from "./scripts/publish-go-modules";
+import {
+  REWRITE_GO_DOCS_SCRIPT,
+  RewriteGoDocsScriptFile,
+} from "./scripts/rewrite-go-docs";
 import { ShouldReleaseScriptFile } from "./scripts/should-release";
 import {
   SPLIT_GO_MODULES_SCRIPT,
@@ -879,6 +883,13 @@ export class CdktnProviderProject extends cdk.JsiiProject {
         },
       ],
     });
+    if (goModuleSplit) {
+      new RewriteGoDocsScriptFile(this, {
+        moduleName: packageInfo.publishToGo!.moduleName,
+        packageName: packageInfo.publishToGo!.packageName!,
+      });
+      docgen.exec(`node ${REWRITE_GO_DOCS_SCRIPT}`);
+    }
     this.postCompileTask.spawn(docgen);
     this.gitignore.include(`/docs/*.md`);
     this.annotateGenerated(`/docs/*.md`);
