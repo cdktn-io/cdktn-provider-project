@@ -4,6 +4,7 @@
  */
 
 import { cdk } from "projen";
+import { GoModuleSplitOptions } from "./scripts/go-module-groups";
 
 export interface PackageInfo {
   npm: {
@@ -13,4 +14,5 @@ export interface PackageInfo {
   publishToNuget: NonNullable<cdk.JsiiProjectOptions["publishToNuget"]>;
   publishToMaven: NonNullable<cdk.JsiiProjectOptions["publishToMaven"]>;
   publishToGo: cdk.JsiiProjectOptions["publishToGo"];
+  goModuleSplit?: GoModuleSplitOptions;
 }

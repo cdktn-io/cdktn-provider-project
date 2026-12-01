@@ -1584,6 +1584,7 @@ const cdktnProviderProjectOptions: CdktnProviderProjectOptions = { ... }
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.deprecationDate">deprecationDate</a></code> | <code>string</code> | An optional date when the project should be considered deprecated, to be used in the README text. |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.forceMajorVersion">forceMajorVersion</a></code> | <code>number</code> | *No description.* |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.githubNamespace">githubNamespace</a></code> | <code>string</code> | defaults to "cdktn-io" previously was "cdktf". |
+| <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.goModuleSplit">goModuleSplit</a></code> | <code><a href="#@cdktn/provider-project.GoModuleSplitOptions">GoModuleSplitOptions</a></code> | Publish the Go bindings as a base module (provider, jsii runtime) plus one module per resource group, so that no module exceeds the Go module proxy's 500 MiB limit. |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.isDeprecated">isDeprecated</a></code> | <code>boolean</code> | Whether or not this prebuilt provider is deprecated. |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.licensee">licensee</a></code> | <code>string</code> | defaults to "HashiCorp, Inc.". |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.mavenGroupId">mavenGroupId</a></code> | <code>string</code> | defaults to "io.${mavenOrg}". |
@@ -4079,6 +4080,24 @@ Used for GitHub org name and package scoping
 
 ---
 
+##### `goModuleSplit`<sup>Optional</sup> <a name="goModuleSplit" id="@cdktn/provider-project.CdktnProviderProjectOptions.property.goModuleSplit"></a>
+
+```typescript
+public readonly goModuleSplit: GoModuleSplitOptions;
+```
+
+- *Type:* <a href="#@cdktn/provider-project.GoModuleSplitOptions">GoModuleSplitOptions</a>
+- *Default:* a single Go module
+
+Publish the Go bindings as a base module (provider, jsii runtime) plus one module per resource group, so that no module exceeds the Go module proxy's 500 MiB limit.
+
+Changes every resource's Go import path.
+
+Groups are recorded in `go-module-groups.json`, which `fetch` refreshes
+using the provider's conventions and which never reassigns a type.
+
+---
+
 ##### `isDeprecated`<sup>Optional</sup> <a name="isDeprecated" id="@cdktn/provider-project.CdktnProviderProjectOptions.property.isDeprecated"></a>
 
 ```typescript
@@ -4212,5 +4231,99 @@ public readonly useCustomGithubRunner: boolean;
 
 ---
 
+### GoModuleSplitOptions <a name="GoModuleSplitOptions" id="@cdktn/provider-project.GoModuleSplitOptions"></a>
 
+Splits the Go bindings into a base module plus one module per resource group.
+
+#### Initializer <a name="Initializer" id="@cdktn/provider-project.GoModuleSplitOptions.Initializer"></a>
+
+```typescript
+import { GoModuleSplitOptions } from '@cdktn/provider-project'
+
+const goModuleSplitOptions: GoModuleSplitOptions = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#@cdktn/provider-project.GoModuleSplitOptions.property.grouping">grouping</a></code> | <code><a href="#@cdktn/provider-project.GoModuleGrouping">GoModuleGrouping</a></code> | *No description.* |
+| <code><a href="#@cdktn/provider-project.GoModuleSplitOptions.property.nameSegment">nameSegment</a></code> | <code>number</code> | For `NAME_SEGMENT`: index of the segment that names the group. |
+| <code><a href="#@cdktn/provider-project.GoModuleSplitOptions.property.servicesPath">servicesPath</a></code> | <code>string</code> | For `SERVICES_DIRECTORY`: path of the services directory in the provider source. |
+
+---
+
+##### `grouping`<sup>Required</sup> <a name="grouping" id="@cdktn/provider-project.GoModuleSplitOptions.property.grouping"></a>
+
+```typescript
+public readonly grouping: GoModuleGrouping;
+```
+
+- *Type:* <a href="#@cdktn/provider-project.GoModuleGrouping">GoModuleGrouping</a>
+
+---
+
+##### `nameSegment`<sup>Optional</sup> <a name="nameSegment" id="@cdktn/provider-project.GoModuleSplitOptions.property.nameSegment"></a>
+
+```typescript
+public readonly nameSegment: number;
+```
+
+- *Type:* number
+- *Default:* 1
+
+For `NAME_SEGMENT`: index of the segment that names the group.
+
+---
+
+##### `servicesPath`<sup>Optional</sup> <a name="servicesPath" id="@cdktn/provider-project.GoModuleSplitOptions.property.servicesPath"></a>
+
+```typescript
+public readonly servicesPath: string;
+```
+
+- *Type:* string
+- *Default:* "<provider name>/services"
+
+For `SERVICES_DIRECTORY`: path of the services directory in the provider source.
+
+---
+
+
+
+## Enums <a name="Enums" id="Enums"></a>
+
+### GoModuleGrouping <a name="GoModuleGrouping" id="@cdktn/provider-project.GoModuleGrouping"></a>
+
+How a provider's resources map to Go modules, following the provider's own source conventions.
+
+#### Members <a name="Members" id="Members"></a>
+
+| **Name** | **Description** |
+| --- | --- |
+| <code><a href="#@cdktn/provider-project.GoModuleGrouping.NAME_SEGMENT">NAME_SEGMENT</a></code> | A `_`-separated segment of the type name (awscc: `awscc_ec2_instance` -> `ec2`). |
+| <code><a href="#@cdktn/provider-project.GoModuleGrouping.AWS_NAMES_DATA">AWS_NAMES_DATA</a></code> | terraform-provider-aws `names/data/names_data.hcl` (`resource_prefix`, `split_package`), falling back to the `internal/service/<pkg>` that registers the type. |
+| <code><a href="#@cdktn/provider-project.GoModuleGrouping.SERVICES_DIRECTORY">SERVICES_DIRECTORY</a></code> | The `<servicesPath>/<pkg>` directory of the provider source that registers the type (google, google-beta). |
+
+---
+
+##### `NAME_SEGMENT` <a name="NAME_SEGMENT" id="@cdktn/provider-project.GoModuleGrouping.NAME_SEGMENT"></a>
+
+A `_`-separated segment of the type name (awscc: `awscc_ec2_instance` -> `ec2`).
+
+---
+
+
+##### `AWS_NAMES_DATA` <a name="AWS_NAMES_DATA" id="@cdktn/provider-project.GoModuleGrouping.AWS_NAMES_DATA"></a>
+
+terraform-provider-aws `names/data/names_data.hcl` (`resource_prefix`, `split_package`), falling back to the `internal/service/<pkg>` that registers the type.
+
+---
+
+
+##### `SERVICES_DIRECTORY` <a name="SERVICES_DIRECTORY" id="@cdktn/provider-project.GoModuleGrouping.SERVICES_DIRECTORY"></a>
+
+The `<servicesPath>/<pkg>` directory of the provider source that registers the type (google, google-beta).
+
+---
 
