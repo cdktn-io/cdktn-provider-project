@@ -892,6 +892,19 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       "jobs.build.steps.0.with.fetch-depth",
       0
     );
+    // projen checks `build` out at head.ref but the package-* jobs at head.sha, so a
+    // branch that advances mid-run lets them disagree: build uploads an artifact
+    // from the newer tip while packaging installs deps and config from the older
+    // commit, and the resulting package reports success against that older sha.
+    // Pin build to the same immutable commit.
+    //
+    // self-mutation deliberately stays on head.ref -- it pushes a commit back to
+    // the branch, which a detached checkout cannot do. A stale patch there fails
+    // loudly instead of mixing commits silently.
+    (this.buildWorkflow as any).workflow.file.addOverride(
+      "jobs.build.steps.0.with.ref",
+      "${{ github.event.pull_request.head.sha }}"
+    );
     // Undo the changes after compilation
     this.buildWorkflow?.addPostBuildSteps({
       name: "Revert package.json version bump",
