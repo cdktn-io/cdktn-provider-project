@@ -8,6 +8,7 @@ import { readFileSync, existsSync } from "fs-extra";
 import { JsonFile, cdk } from "projen";
 import { PackageInfo } from "./package-info";
 import { ReadmeFile } from "./readme";
+import { StructDedupOptions } from "./struct-dedup";
 
 const CDKTF_JSON_FILE = "cdktf.json";
 
@@ -33,6 +34,7 @@ interface CdktfConfigOptions {
   deprecationDate?: string;
   jsiiVersion?: string;
   typescriptVersion?: string;
+  structDedup?: StructDedupOptions;
 }
 
 export class CdktfConfig {
@@ -66,6 +68,9 @@ export class CdktfConfig {
       exec: `rm -rf ./src && cdktn get && cp -R .gen/providers/${providerName} ./src && cp .gen/versions.json ./src/version.json`,
       env: {
         CHECKPOINT_DISABLE: "1",
+        ...(options.structDedup && {
+          CDKTN_STRUCT_DEDUP_MODE: options.structDedup.mode,
+        }),
       },
     });
     // execute projen after fetch to ensure that updates to version.json are picked up in package.json
