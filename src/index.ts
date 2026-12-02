@@ -79,18 +79,28 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = [
  * floor; the upgrade path installs matured versions by construction.
  *
  * Starting the range at the installed minor always leaves matured versions in
- * range, and relaxes nothing -- the cooldown still decides which one lands. The
- * upper bound is load-bearing: setting `projenVersion` at all drops projen from
- * the `--target=minor` ncu step, which only rewrites deps recorded as `*`, so a
- * caret would freeze the fleet on one projen minor. This range allows what ncu
- * did -- minors within the major, never across -- and ratchets forward on its
- * own, since the upgrade task runs `pnpm exec projen` after `pnpm update`.
+ * range, and relaxes nothing -- the cooldown still decides which one lands.
+ *
+ * The bound is one minor wide, not one major. This class is compiled against the
+ * projen pinned here, so a provider repo resolving a newer minor runs our
+ * compiled code against an API we never built against. That is not theoretical:
+ * projen 0.105 dropped `PnpmWorkspaceYamlSchemaNodeLinker`, which this file uses,
+ * and the earlier `<major+1>` bound let the fleet resolve it -- synthesis then
+ * died with "Cannot read properties of undefined (reading 'HOISTED')" on 32 of 33
+ * provider repos on 2026-11-30. Node 24 can require() the ESM-only `dax` that
+ * projen 0.105 pulls in, so the repos got far enough to hit the enum; jest 29
+ * cannot, which is why this template is still on 0.104.
+ *
+ * Advancing the fleet's projen minor is therefore a deliberate act: bump the pin
+ * here, fix whatever the new minor removed, release. That is the alignment
+ * cdktn-provider-project#32 asks for -- the template now tests against the same
+ * minor its consumers resolve.
  */
 function defaultProjenVersion(): string {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { version } = require("projen/package.json") as { version: string };
   const [major, minor] = version.split(".");
-  return `>=${major}.${minor}.0 <${Number(major) + 1}.0.0`;
+  return `>=${major}.${minor}.0 <${major}.${Number(minor) + 1}.0`;
 }
 
 export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
@@ -881,6 +891,19 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     (this.buildWorkflow as any).workflow.file.addOverride(
       "jobs.build.steps.0.with.fetch-depth",
       0
+    );
+    // projen checks `build` out at head.ref but the package-* jobs at head.sha, so a
+    // branch that advances mid-run lets them disagree: build uploads an artifact
+    // from the newer tip while packaging installs deps and config from the older
+    // commit, and the resulting package reports success against that older sha.
+    // Pin build to the same immutable commit.
+    //
+    // self-mutation deliberately stays on head.ref -- it pushes a commit back to
+    // the branch, which a detached checkout cannot do. A stale patch there fails
+    // loudly instead of mixing commits silently.
+    (this.buildWorkflow as any).workflow.file.addOverride(
+      "jobs.build.steps.0.with.ref",
+      "${{ github.event.pull_request.head.sha }}"
     );
     // Undo the changes after compilation
     this.buildWorkflow?.addPostBuildSteps({
