@@ -57,3 +57,41 @@ describe("this repo's own upgrade workflow", () => {
     });
   });
 });
+
+describe("build and packaging agree on a commit", () => {
+  // projen checks `build` out at head.ref but the package-* jobs at head.sha. A
+  // branch advancing mid-run then lets build upload an artifact from the newer tip
+  // while packaging installs deps and config from the older commit, and the package
+  // reports success against that older sha.
+  const snapshot = synthSnapshot(getProject());
+  const workflow = parseYaml(snapshot[".github/workflows/build.yml"]);
+  const SHA = "${{ github.event.pull_request.head.sha }}";
+
+  test("the build job is pinned to the event commit", () => {
+    const step = workflow.jobs.build.steps[0];
+    // The override is index-based, so assert step 0 really is the checkout -- an
+    // inserted step would otherwise silently move the pin onto something else.
+    expect(step.uses).toContain("actions/checkout");
+    expect(step.with.ref).toBe(SHA);
+  });
+
+  test("every package job uses that same commit", () => {
+    const packageJobs = Object.keys(workflow.jobs).filter((j) =>
+      j.startsWith("package-")
+    );
+    expect(packageJobs.length).toBeGreaterThan(0);
+    for (const name of packageJobs) {
+      const checkout = workflow.jobs[name].steps.find((s: { uses?: string }) =>
+        (s.uses ?? "").includes("actions/checkout")
+      );
+      expect(checkout.with.ref).toBe(SHA);
+    }
+  });
+
+  test("self-mutation still uses the branch, since it pushes to it", () => {
+    const checkout = workflow.jobs["self-mutation"].steps.find(
+      (s: { uses?: string }) => (s.uses ?? "").includes("actions/checkout")
+    );
+    expect(checkout.with.ref).toBe("${{ github.event.pull_request.head.ref }}");
+  });
+});

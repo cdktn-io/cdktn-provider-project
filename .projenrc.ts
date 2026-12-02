@@ -230,6 +230,13 @@ project.postCompileTask.spawn(validateTask);
 // Run copywrite tool to add copyright headers to all files
 // This is for this repository itself, not for the projects
 // using this Projen template
+// Same commit for build and the package-* jobs -- see the equivalent override in
+// src/index.ts. self-mutation stays on head.ref because it pushes to the branch.
+(project.buildWorkflow as any)?.workflow?.file?.addOverride(
+  "jobs.build.steps.0.with.ref",
+  "${{ github.event.pull_request.head.sha }}"
+);
+
 project.buildWorkflow?.addPostBuildSteps(
   {
     name: "Setup Copywrite tool",
