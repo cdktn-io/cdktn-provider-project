@@ -4,6 +4,7 @@
  */
 
 import { parse as parseYaml } from "yaml";
+import { StructDedupMode } from "../src";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
 
@@ -825,4 +826,28 @@ test("the cooldown is moot for deprecated projects, which have no upgrade task",
   expect(JSON.parse(snapshot[".projen/tasks.json"]).tasks).not.toHaveProperty(
     "upgrade"
   );
+});
+
+test("struct dedup reaches every binding regeneration through the fetch task", () => {
+  const tasksOf = (snapshot: Record<string, any>) =>
+    JSON.parse(snapshot[".projen/tasks.json"]);
+
+  const off = tasksOf(synthSnapshot(getProject()));
+  expect(JSON.stringify(off)).not.toContain("CDKTN_STRUCT_DEDUP_MODE");
+
+  const on = tasksOf(
+    synthSnapshot(getProject({ structDedup: { mode: StructDedupMode.COMPAT } }))
+  );
+  expect(on.tasks.fetch.env).toHaveProperty(
+    "CDKTN_STRUCT_DEDUP_MODE",
+    "compat"
+  );
+  // Scoped to fetch: nothing else runs the generator.
+  expect(on.env).not.toHaveProperty("CDKTN_STRUCT_DEDUP_MODE");
+});
+
+test("rejects an unknown struct dedup mode", () => {
+  expect(() =>
+    synthSnapshot(getProject({ structDedup: { mode: "compta" as any } }))
+  ).toThrowError(/structDedup.mode must be one of compat/);
 });
