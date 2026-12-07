@@ -74,19 +74,19 @@ importers:
         version: 17.0.0
       jsii:
         specifier: ~5.9.0
-        version: 5.9.62
+        version: 5.9.63
       jsii-diff:
         specifier: ^1.143.0
         version: 1.143.0
       jsii-docgen:
         specifier: ^10.5.0
-        version: 10.13.6(jsii-rosetta@5.9.77)
+        version: 10.13.6(jsii-rosetta@5.9.78)
       jsii-pacmak:
         specifier: ^1.143.0
-        version: 1.143.0(jsii-rosetta@5.9.77)
+        version: 1.143.0(jsii-rosetta@5.9.78)
       jsii-rosetta:
         specifier: ~5.9.0
-        version: 5.9.77
+        version: 5.9.78
       prettier:
         specifier: ^2.8.8
         version: 2.8.8
@@ -1005,8 +1005,8 @@ packages:
   create-require@1.1.1:
     resolution: {integrity: sha512-dcKFX3jn0MpIaXjisoRvexIJVEKzaq7z2rZKxf+MSr9TkdmHmsU4m2lcLojrj/FHl8mk5VxMmYA+ftRkP/3oKQ==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.2:
+    resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
     engines: {node: '>= 8'}
 
   dargs@7.0.0:
@@ -1935,13 +1935,13 @@ packages:
     engines: {node: '>= 14.17.0'}
     hasBin: true
 
-  jsii-rosetta@5.9.77:
-    resolution: {integrity: sha512-h2spZDqcwRs46EMaB/1pWjPZK3J9eAWLMNeJEHG3uOSIpImHkQPzhe1qwSCwMMZLz0S1XqGcdJDa+hek2Ndkyg==}
+  jsii-rosetta@5.9.78:
+    resolution: {integrity: sha512-akGw1nqoM+hca9ZRIq2A1ZLhbqzI5JyI91/hl4T3jJRKsaC59HRXIka/3VxWfiHReDSWBXDBbhgUUkIYY2lAag==}
     engines: {node: '>= 22.13.0'}
     hasBin: true
 
-  jsii@5.9.62:
-    resolution: {integrity: sha512-mpOv9kry2xKtVzc/29giVN2W1uTNo82XJ74sSmsJKHveUD4n3CbEEwZIP32ugznjr7B8Zdlz9yf5wFqhaJOB5g==}
+  jsii@5.9.63:
+    resolution: {integrity: sha512-LjHF5zG29FJoTtdbimc/b86LZAbJ+x9srqxh+skf9M837i+ug9blQ7XYSylQb38KAZDgZns0+29ghZ7t4VjvLQ==}
     engines: {node: '>= 20.16.0'}
     hasBin: true
 
@@ -4105,7 +4105,7 @@ snapshots:
 
   create-require@1.1.1: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.2:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -4417,7 +4417,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -4462,7 +4462,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.2
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -5287,19 +5287,19 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  jsii-docgen@10.13.6(jsii-rosetta@5.9.77):
+  jsii-docgen@10.13.6(jsii-rosetta@5.9.78):
     dependencies:
       '@jsii/spec': 1.143.0
       case: 1.6.3
       fast-glob: 3.3.3
       fs-extra: 10.1.0
       jsii-reflect: 1.143.0
-      jsii-rosetta: 5.9.77
+      jsii-rosetta: 5.9.78
       json-stream-stringify: 3.1.7
       semver: 7.8.6
       yargs: 16.2.2
 
-  jsii-pacmak@1.143.0(jsii-rosetta@5.9.77):
+  jsii-pacmak@1.143.0(jsii-rosetta@5.9.78):
     dependencies:
       '@jsii/check-node': 1.143.0
       '@jsii/spec': 1.143.0
@@ -5309,7 +5309,7 @@ snapshots:
       escape-string-regexp: 4.0.0
       fs-extra: 10.1.0
       jsii-reflect: 1.143.0
-      jsii-rosetta: 5.9.77
+      jsii-rosetta: 5.9.78
       semver: 7.8.6
       spdx-license-list: 6.12.0
       xmlbuilder: 15.1.1
@@ -5324,7 +5324,7 @@ snapshots:
       oo-ascii-tree: 1.143.0
       yargs: 17.7.3
 
-  jsii-rosetta@5.9.77:
+  jsii-rosetta@5.9.78:
     dependencies:
       '@jsii/check-node': 1.143.0
       '@jsii/spec': 1.143.0
@@ -5332,7 +5332,7 @@ snapshots:
       chalk: 4.1.2
       commonmark: 0.31.2
       fast-glob: 3.3.3
-      jsii: 5.9.62
+      jsii: 5.9.63
       semver: 7.8.6
       semver-intersect: 1.5.0
       stream-json: 3.9.0
@@ -5342,7 +5342,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  jsii@5.9.62:
+  jsii@5.9.63:
     dependencies:
       '@jsii/check-node': 1.143.0
       '@jsii/spec': 1.143.0
