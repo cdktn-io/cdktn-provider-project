@@ -78,40 +78,20 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = [
  * ten hours after projen 0.101.31 shipped. Only a bootstrap can plant such a
  * floor; the upgrade path installs matured versions by construction.
  *
- * Starting the range at the installed minor always leaves matured versions in
- * range, and relaxes nothing -- the cooldown still decides which one lands.
+ * Starting at the installed minor's `.0` always leaves matured versions in range,
+ * and relaxes nothing -- the cooldown still decides which one lands. An exact pin
+ * would plant that one-version floor all over again.
  *
- * The ceiling sits one patch above the installed version, so the range admits
- * nothing newer than the projen this package was compiled against. That matters
- * because this class reaches into private API -- `buildWorkflow.workflow
- * .jobs["self-mutation"]`, whose "Apply patch" step it rewrites -- and a provider
- * repo resolving a version we never built against runs our code against a shape
- * we never saw. Each loosening of this bound was corrected the hard way:
+ * Ceiling one patch above the installed version: this class rewrites a step inside
+ * projen's private self-mutation job, so a repo resolving a projen we never
+ * compiled against runs our code against a shape we never saw. Both looser bounds
+ * were corrected the hard way -- `<major+1>` admitted 0.105, which dropped an API
+ * this file uses (32 of 33 repos, 2026-11-30), and `<minor+1>` admitted 0.104.29,
+ * which moved that job into its own workflow in a patch release (projen#5065;
+ * datadog and the template sync, 2026-12-09).
  *
- * - projen 0.105 dropped `PnpmWorkspaceYamlSchemaNodeLinker`, which this file
- *   uses, and the original `<major+1>` bound let the fleet resolve it --
- *   synthesis died with "Cannot read properties of undefined (reading
- *   'HOISTED')" on 32 of 33 provider repos on 2026-11-30.
- * - projen 0.104.29 (projen#5065) moved the self-mutation job out of the build
- *   workflow into a separate `workflow_run`-triggered one. A *patch* release, so
- *   the `<minor+1>` bound that replaced `<major+1>` admitted it: the assert
- *   guarding that rewrite fired and synthesis died on every repo that had to
- *   re-resolve projen -- cdktn-provider-datadog and the template sync, 2026-12-09.
- *
- * Node 24 can require() the ESM-only `dax` that projen 0.105 pulls in, so the
- * repos got far enough to hit the enum; jest 29 cannot, which is why this
- * template is still on 0.104.
- *
- * Advancing the fleet's projen is therefore a deliberate act: bump the peer range
- * in .projenrc.ts, fix whatever the new version moved, release. That is the
- * alignment cdktn-provider-project#32 asks for -- the template now tests against
- * the exact version its consumers resolve.
- *
- * The floor stays at the installed minor's `.0` rather than collapsing to an
- * exact pin, because an exact pin reintroduces the single-version floor that
- * ERR_PNPM_NO_MATURE_MATCHING_VERSION needs: a repo bootstrapped within the
- * cooldown of a projen release would again have nothing installable in range.
- * Matured older patches stay available; the cooldown still decides which lands.
+ * Bumping the fleet's projen is therefore deliberate: raise the peer range in
+ * .projenrc.ts, fix what moved, release.
  */
 function defaultProjenVersion(): string {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
