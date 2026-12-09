@@ -767,18 +767,36 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // `pnpm update` has nothing in range that clears the cooldown -- the whole task
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
-  // One minor wide, not one major: this template is compiled against the projen it
-  // pins, and projen 0.105 dropped an API src/index.ts uses. The old <major+1>
-  // bound let the fleet resolve it and broke synthesis on 32 of 33 repos.
-  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.(\d+)\.0$/);
+  // One patch wide, with the floor still at the minor's `.0`. src/index.ts is
+  // compiled against the projen it pins and rewrites a step inside projen's
+  // private self-mutation job, so the fleet must not resolve anything newer:
+  // 0.105 dropped an API this file uses, and 0.104.29 moved that job out of the
+  // build workflow in a patch release. Each broke synthesis fleet-wide under the
+  // bound of the day (<major+1>, then <minor+1>).
+  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.\2\.(\d+)$/);
   const [floor, ceil] = range.split(" ");
-  expect(Number(ceil.replace("<", "").split(".")[1])).toBe(
-    Number(floor.replace(">=", "").split(".")[1]) + 1
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const projenPkg = require("projen/package.json") as { version: string };
+  const installed = projenPkg.version.split(".");
+  expect(floor).toBe(`>=${installed[0]}.${installed[1]}.0`);
+  // The ceiling is the installed patch + 1, i.e. the fleet gets exactly what CI
+  // compiled and snapshot-tested against, and no newer patch.
+  expect(ceil).toBe(
+    `<${installed[0]}.${installed[1]}.${Number(installed[2]) + 1}`
   );
 
-  // The upper bound matters as much as the floor: setting `projenVersion` takes
-  // projen out of the ncu `--target=minor` step, which only rewrites deps
-  // recorded as `*`, so the range must permit minor moves or the fleet freezes.
+  // Keeping the floor at `.0` is what separates this from an exact pin: the
+  // matured older patches it admits are why `pnpm update` has something to
+  // resolve during the cooldown. An exact pin would restore the single-version
+  // floor that killed awscc with ERR_PNPM_NO_MATURE_MATCHING_VERSION.
+  const floorPatch = Number(floor.replace(">=", "").split(".")[2]);
+  const ceilPatch = Number(ceil.replace("<", "").split(".")[2]);
+  expect(ceilPatch - floorPatch).toBeGreaterThan(1);
+
+  // projen is deliberately frozen within that range: setting `projenVersion`
+  // takes it out of the ncu `--target=minor` step, which only rewrites deps
+  // recorded as `*`. The template is now the only thing that moves the fleet's
+  // projen, which is the lockstep the private-API pokes above require.
   const ncuStep = JSON.parse(snapshot[".projen/tasks.json"])
     .tasks.upgrade.steps.map(
       (step: { execArgs?: string[] }) => step.execArgs ?? []
