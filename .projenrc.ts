@@ -56,14 +56,10 @@ const project = new cdk.JsiiProject({
   // the projen floor at the version the fleet resolves -- upgrade-main takes
   // latest, so a floor that lags means CI tests something no provider repo runs.
   //
-  // The projen range is a single patch wide, and deliberately so. src/index.ts
-  // reaches into private projen API, and 0.104.29 (projen#5065) moved the
-  // self-mutation job out of the build workflow in a *patch* release, breaking
-  // synthesis fleet-wide. `defaultProjenVersion()` derives the range it writes
-  // into every provider repo from the version installed *here*, so a caret peer
-  // range would let a fresh install resolve a newer patch and quietly widen that
-  // generated ceiling past what CI ever compiled against. Bumping projen means
-  // editing this line, which is the deliberate act it should be.
+  // One patch wide, not a caret: defaultProjenVersion() derives the range it
+  // writes into every provider repo from the version installed *here*, so a caret
+  // would let a fresh install widen that generated ceiling past what CI compiled
+  // against. src/index.ts has the rationale for the bound itself.
   peerDeps: ["projen@>=0.104.27 <0.104.28", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
