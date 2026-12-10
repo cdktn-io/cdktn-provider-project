@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { inc, satisfies } from "semver";
 import { parse as parseYaml } from "yaml";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
@@ -767,25 +768,24 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // `pnpm update` has nothing in range that clears the cooldown -- the whole task
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
-  // One patch wide, floor still at the minor's `.0`. Both looser bounds let the
-  // fleet resolve a projen src/index.ts was not compiled against and broke
-  // synthesis fleet-wide: 0.105 under `<major+1>`, 0.104.29 under `<minor+1>`.
-  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.\2\.(\d+)$/);
-  const [floor, ceil] = range.split(" ");
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const projenPkg = require("projen/package.json") as { version: string };
-  const installed = projenPkg.version.split(".");
-  expect(floor).toBe(`>=${installed[0]}.${installed[1]}.0`);
-  // Installed patch + 1: the fleet gets what CI compiled against, nothing newer.
-  expect(ceil).toBe(
-    `<${installed[0]}.${installed[1]}.${Number(installed[2]) + 1}`
-  );
 
-  // More than one version in range -- what separates this from the exact pin that
-  // killed awscc with ERR_PNPM_NO_MATURE_MATCHING_VERSION.
-  const floorPatch = Number(floor.replace(">=", "").split(".")[2]);
-  const ceilPatch = Number(ceil.replace("<", "").split(".")[2]);
-  expect(ceilPatch - floorPatch).toBeGreaterThan(1);
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const built = (require("projen/package.json") as { version: string }).version;
+
+  // The invariant, not the format string: the fleet resolves the projen this
+  // package was compiled against, and nothing above it. src/index.ts has the
+  // two incidents that set the ceiling.
+  expect(satisfies(built, range)).toBe(true);
+  expect(satisfies(inc(built, "patch")!, range)).toBe(false);
+  expect(satisfies(inc(built, "minor")!, range)).toBe(false);
+
+  // Not an exact pin: the matured patches below `built` are what `pnpm update`
+  // resolves during the cooldown. A `.0` build target collapses the range to a
+  // single version and brings awscc's ERR_PNPM_NO_MATURE_MATCHING_VERSION back,
+  // so the peer range in .projenrc.ts must name a patch >= 1.
+  const [major, minor, patch] = built.split(".");
+  expect(Number(patch)).toBeGreaterThan(0);
+  expect(satisfies(`${major}.${minor}.0`, range)).toBe(true);
 
   // Setting `projenVersion` takes projen out of the ncu `--target=minor` step,
   // which only rewrites deps recorded as `*`, so this template is the only thing

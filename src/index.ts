@@ -91,16 +91,23 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = [
  * datadog and the template sync, 2026-12-09).
  *
  * Bumping the fleet's projen is therefore deliberate: raise the peer range in
- * .projenrc.ts, fix what moved, release.
+ * .projenrc.ts, fix what moved, release. Pick a patch >= 1 that has already
+ * cleared the cooldown -- at a `.0` the range collapses to one version and the
+ * floor above stops buying anything.
  */
 function defaultProjenVersion(): string {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { version } = require("projen/package.json") as { version: string };
-  const [major, minor, patch] = version.split(".");
-  // parseInt, not Number: tolerates a prerelease suffix on the patch segment.
-  return `>=${major}.${minor}.0 <${major}.${minor}.${
-    Number.parseInt(patch, 10) + 1
-  }`;
+  const parsed = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  // A prerelease needs a prerelease-tagged comparator to satisfy a range, so
+  // `<patch+1>` would exclude the installed version while still admitting the
+  // stable patch above it -- precisely what the ceiling exists to keep out.
+  assert(
+    parsed,
+    `projen ${version} is not a plain major.minor.patch, so the generated range would not admit it`
+  );
+  const [, major, minor, patch] = parsed;
+  return `>=${major}.${minor}.0 <${major}.${minor}.${Number(patch) + 1}`;
 }
 
 export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
