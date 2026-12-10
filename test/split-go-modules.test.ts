@@ -376,6 +376,140 @@ type X interface{}
   });
 });
 
+// Trimmed jsii-pacmak output of @cdktn/provider-awscc 2.1.0, minus its tarball.
+const FIXTURE = path.join(__dirname, "fixtures", "go-awscc");
+const goVersion = spawnSync("go", ["env", "GOVERSION"], { encoding: "utf8" });
+const describeWithGo =
+  goVersion.status === 0 && !goVersion.error ? describe : describe.skip;
+
+describeWithGo("split of real jsii-pacmak output", () => {
+  /**
+   * Lists every package of each module offline: the base module and every
+   * external requirement are replaced by local directories, the latter with
+   * stub packages.
+   */
+  const listModules = (distGo: string, modules: string[]) => {
+    const goLine = `go ${/^go(\d+\.\d+)/.exec(goVersion.stdout.trim())![1]}`;
+    const baseMod = fs.readFileSync(
+      path.join(distGo, "awscc", "go.mod"),
+      "utf8"
+    );
+    const external = [...baseMod.matchAll(/^\t(\S+) v\S+$/gm)].map((m) => m[1]);
+    const imports = new Set<string>();
+    for (const m of modules) {
+      for (const f of fs.readdirSync(path.join(distGo, m), {
+        recursive: true,
+      })) {
+        if (!String(f).endsWith(".go")) continue;
+        const src = fs.readFileSync(path.join(distGo, m, String(f)), "utf8");
+        for (const i of src.matchAll(/^\s*(?:[\w.]+\s+)?"([^"\s]+)"\s*$/gm)) {
+          imports.add(i[1]);
+        }
+      }
+    }
+    const replaces = [
+      `replace ${REPO}/awscc/v2 => ${path.join(distGo, "awscc")}`,
+    ];
+    external.forEach((mod, n) => {
+      const dir = path.join(repo, "stubs", String(n));
+      fs.outputFileSync(path.join(dir, "go.mod"), `module ${mod}\n\ngo 1.21\n`);
+      for (const i of imports) {
+        if (i === mod || i.startsWith(`${mod}/`)) {
+          fs.outputFileSync(
+            path.join(dir, i.slice(mod.length), "stub.go"),
+            "package stub\n"
+          );
+        }
+      }
+      replaces.push(`replace ${mod} => ${dir}`);
+    });
+
+    // The fixture's go directive may be newer than the local toolchain.
+    for (const m of modules) {
+      const goMod = path.join(distGo, m, "go.mod");
+      fs.writeFileSync(
+        goMod,
+        fs.readFileSync(goMod, "utf8").replace(/^go \S+$/m, goLine)
+      );
+    }
+    const listed: Record<string, string[]> = {};
+    for (const m of modules) {
+      const modFile = path.join(repo, "modfiles", `${m}.mod`);
+      fs.outputFileSync(
+        modFile,
+        [
+          fs.readFileSync(path.join(distGo, m, "go.mod"), "utf8"),
+          ...replaces,
+          "",
+        ].join("\n")
+      );
+      fs.outputFileSync(modFile.replace(/\.mod$/, ".sum"), "");
+      const list = spawnSync("go", ["list", "-deps", "./..."], {
+        cwd: path.join(distGo, m),
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GOFLAGS: `-modfile=${modFile}`,
+          GOWORK: "off",
+          GOPROXY: "off",
+          GOTOOLCHAIN: "local",
+        },
+      });
+      expect(list.stderr).toEqual("");
+      expect(list.status).toEqual(0);
+      listed[m] = list.stdout
+        .split("\n")
+        .filter((p) => p.startsWith(`${REPO}/`))
+        .sort();
+    }
+    return listed;
+  };
+
+  test("every split module loads with the Go toolchain", () => {
+    makeRepo();
+    const distGo = path.join(repo, "dist", "go");
+    fs.copySync(FIXTURE, distGo);
+    fs.outputFileSync(
+      path.join(distGo, "awscc", "jsii", "cdktn-provider-awscc-2.1.0.tgz"),
+      ""
+    );
+    const res = run(SPLIT_SCRIPT, [distGo]);
+    expect(res.stderr).toEqual("");
+    expect(res.status).toEqual(0);
+
+    const modules = fs
+      .readdirSync(distGo)
+      .filter((d) => fs.existsSync(path.join(distGo, d, "go.mod")))
+      .sort();
+    expect(modules).toEqual(["awscc", "s3", "sqs"]);
+
+    const fmt = spawnSync("gofmt", ["-e", "-l", distGo], { encoding: "utf8" });
+    expect(fmt.stderr).toEqual("");
+    expect(fmt.status).toEqual(0);
+
+    const listed = listModules(distGo, modules);
+    expect(listed).toEqual({
+      awscc: [
+        `${REPO}/awscc/v2/jsii`,
+        `${REPO}/awscc/v2/provider`,
+        `${REPO}/awscc/v2/provider/internal`,
+      ],
+      s3: [
+        `${REPO}/awscc/v2/jsii`,
+        `${REPO}/s3/v2/dataawsccs3buckets`,
+        `${REPO}/s3/v2/dataawsccs3buckets/internal`,
+        `${REPO}/s3/v2/s3bucketpolicy`,
+        `${REPO}/s3/v2/s3bucketpolicy/internal`,
+      ],
+      sqs: [
+        `${REPO}/awscc/v2/jsii`,
+        `${REPO}/sqs/v2/sqsqueue`,
+        `${REPO}/sqs/v2/sqsqueue/internal`,
+      ],
+    });
+  });
+});
+
 describeOnPosix(PUBLISH_SCRIPT, () => {
   let remote: string;
   let distGo: string;

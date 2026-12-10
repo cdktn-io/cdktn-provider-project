@@ -12,6 +12,8 @@ project {
     # "**autogen**",
     "**/node_modules/**",
     "dist/**",
+    # Verbatim generator output.
+    "test/fixtures/**",
     # Both are projen-owned and rewritten from scratch on every synth. copywrite
     # does header .yaml files, so without these it adds a header that the next
     # `projen` strips, and CI's copywrite step re-adds -- permanent self-mutation
