@@ -117,6 +117,82 @@ function remoteRefs(url) {
   return refs;
 }
 
+const TAG = /^refs\/tags\/(?:.+\/)?v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+
+function parseVersion(v) {
+  const m = TAG.exec("refs/tags/v" + v);
+  if (!m) fail("not a semver version: " + v);
+  return m;
+}
+
+function compareVersions(a, b) {
+  for (let i = 1; i <= 3; i++) {
+    if (Number(a[i]) !== Number(b[i])) return Number(a[i]) - Number(b[i]);
+  }
+  if (!a[4] || !b[4]) return (a[4] ? -1 : 0) + (b[4] ? 1 : 0);
+  const x = a[4].split(".");
+  const y = b[4].split(".");
+  for (let i = 0; i < Math.min(x.length, y.length); i++) {
+    if (x[i] === y[i]) continue;
+    const nx = /^\d+$/.test(x[i]);
+    const ny = /^\d+$/.test(y[i]);
+    if (nx && ny) return Number(x[i]) - Number(y[i]);
+    if (nx !== ny) return nx ? -1 : 1;
+    return x[i] < y[i] ? -1 : 1;
+  }
+  return x.length - y.length;
+}
+
+function latestRelease(refs) {
+  let latest;
+  for (const ref of refs.keys()) {
+    const m = TAG.exec(ref);
+    if (m && (!latest || compareVersions(m, latest) > 0)) latest = m;
+  }
+  return latest;
+}
+
+function pushAtomically(work, url, refspecsFor, pending, done) {
+  for (let i = 1; ; i++) {
+    const refspecs = refspecsFor(pending);
+    if (DRY_RUN) {
+      console.log("Dry run, would push atomically:\n  " + refspecs.join("\n  "));
+      return false;
+    }
+    const res = git(["push", "--atomic", "--quiet", url, ...refspecs], work, { allowFail: true });
+    if (res.status === 0) return true;
+
+    // A push can land even though the client saw an error; ask the remote.
+    const now = remoteRefs(url);
+    pending = pending.filter((t) => !now.has("refs/tags/" + t));
+    if (done(now, pending)) return true;
+    if (i >= ATTEMPTS) fail("atomic push failed after " + i + " attempts: " + tail(res.stderr));
+    console.warn("Atomic push failed (attempt " + i + "/" + ATTEMPTS + "), retrying: " + tail(res.stderr));
+    sleep(BACKOFF_MS * i);
+  }
+}
+
+// Part of this version is already out, so its release commit exists: tag that
+// commit and leave the branch alone, which may have moved on since.
+function restoreTags(modules, missing, existing, url, work) {
+  git(["init", "--quiet", work]);
+  retry("git fetch", () =>
+    git(["fetch", "--quiet", "--depth", "1", "--no-tags", url, "refs/tags/" + existing + ":refs/tags/" + existing], work, {
+      allowFail: true,
+    })
+  );
+  const commit = git(["rev-parse", existing + "^{commit}"], work).stdout.trim();
+  for (const t of missing) {
+    const dir = modules.find((mod) => mod.tag === t).dir;
+    if (git(["cat-file", "-e", commit + ":" + dir + "/go.mod"], work, { allowFail: true }).status !== 0) {
+      fail(existing + " (" + commit + ") has no " + dir + " module to tag as " + t);
+    }
+    git(["tag", "-a", t, "-m", t, commit], work);
+  }
+  const pushed = pushAtomically(work, url, (pending) => pending.map((t) => "refs/tags/" + t), missing, (_, pending) => pending.length === 0);
+  if (pushed) console.log("Published " + missing.length + " missing module tags at " + existing + " (" + commit + ")");
+}
+
 function main(dist) {
   const modules = collectModules(dist);
   const { repo, version } = modules[0];
@@ -131,6 +207,14 @@ function main(dist) {
   console.log(missing.length + " of " + modules.length + " module tags to publish for v" + version);
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "go-publish-"));
+  const existing = modules.map((mod) => mod.tag).find((t) => before.has("refs/tags/" + t));
+  if (existing) return restoreTags(modules, missing, existing, url, work);
+
+  const latest = latestRelease(before);
+  if (latest && compareVersions(latest, parseVersion(version)) >= 0) {
+    fail(latest[0].slice("refs/tags/".length) + " is already published; refusing to put v" + version + " on " + BRANCH);
+  }
+
   const hasBranch = before.has("refs/heads/" + BRANCH);
   retry("git clone", () => {
     fs.rmSync(work, { recursive: true, force: true });
@@ -155,29 +239,21 @@ function main(dist) {
   for (const t of missing) git(["tag", "-a", t, "-m", t], work);
   const head = git(["rev-parse", "HEAD"], work).stdout.trim();
 
-  let pending = missing;
-  for (let i = 1; ; i++) {
-    const refspecs = ["HEAD:refs/heads/" + BRANCH, ...pending.map((t) => "refs/tags/" + t)];
-    if (DRY_RUN) {
-      console.log("Dry run, would push atomically:\n  " + refspecs.join("\n  "));
-      return;
+  const pushed = pushAtomically(
+    work,
+    url,
+    (pending) => ["HEAD:refs/heads/" + BRANCH, ...pending.map((t) => "refs/tags/" + t)],
+    missing,
+    (now, pending) => {
+      const tip = now.get("refs/heads/" + BRANCH);
+      if (pending.length === 0 && tip === head) return true;
+      if (tip && tip !== head && tip !== parent) {
+        fail(BRANCH + " moved to " + tip + " during the release; re-run to publish on top of it");
+      }
+      return false;
     }
-    const res = git(["push", "--atomic", "--quiet", url, ...refspecs], work, { allowFail: true });
-    if (res.status === 0) break;
-
-    // A push can land even though the client saw an error; ask the remote.
-    const now = remoteRefs(url);
-    pending = pending.filter((t) => !now.has("refs/tags/" + t));
-    const tip = now.get("refs/heads/" + BRANCH);
-    if (pending.length === 0 && tip === head) break;
-    if (tip && tip !== head && tip !== parent) {
-      fail(BRANCH + " moved to " + tip + " during the release; re-run to publish on top of it");
-    }
-    if (i >= ATTEMPTS) fail("atomic push failed after " + i + " attempts: " + tail(res.stderr));
-    console.warn("Atomic push failed (attempt " + i + "/" + ATTEMPTS + "), retrying: " + tail(res.stderr));
-    sleep(BACKOFF_MS * i);
-  }
-  console.log("Published " + missing.length + " module tags and " + BRANCH + " at " + head);
+  );
+  if (pushed) console.log("Published " + missing.length + " module tags and " + BRANCH + " at " + head);
 }
 
 main(process.argv[2] || path.join("dist", "go"));

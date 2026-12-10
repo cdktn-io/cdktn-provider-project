@@ -399,7 +399,7 @@ describeOnPosix(PUBLISH_SCRIPT, () => {
     const d = path.join(distGo, dir);
     fs.outputFileSync(
       path.join(d, "go.mod"),
-      `module ${REPO}/${dir}/v2\n\ngo 1.26\n`
+      `module ${REPO}/${dir}/v${version.split(".")[0]}\n\ngo 1.26\n`
     );
     fs.outputFileSync(path.join(d, "version"), version);
     fs.outputFileSync(path.join(d, "pkg", "x.go"), `package pkg // ${dir}\n`);
@@ -527,13 +527,62 @@ describeOnPosix(PUBLISH_SCRIPT, () => {
     expect(remoteRefs()).toHaveLength(4);
   });
 
-  test("publishes only the tags still missing", () => {
+  const commitOf = (ref: string) =>
+    git(["rev-parse", `${ref}^{commit}`], remote);
+
+  /** Replaces dist/go with the given modules at `version`. */
+  const release = (version: string, dirs = ["awscc", "ec2", "s3"]) => {
+    fs.removeSync(distGo);
+    for (const d of dirs) module(d, version);
+  };
+
+  test("publishes only the tags still missing, on the release commit", () => {
     expect(publish().status).toEqual(0);
+    const tip = git(["rev-parse", "main"], remote);
     git(["tag", "-d", "s3/v2.1.0"], remote);
     const res = publish();
     expect(res.status).toEqual(0);
     expect(res.stdout).toContain("1 of 3 module tags");
-    expect(remoteRefs()).toContain("refs/tags/s3/v2.1.0");
+    expect(commitOf("s3/v2.1.0")).toEqual(tip);
+    expect(git(["rev-parse", "main"], remote)).toEqual(tip);
+  });
+
+  test("re-running an older partial release leaves the branch at the newer one", () => {
+    expect(publish().status).toEqual(0);
+    const v2 = git(["rev-parse", "main"], remote);
+    release("3.0.0");
+    expect(publish().status).toEqual(0);
+    const v3 = git(["rev-parse", "main"], remote);
+    git(["tag", "-d", "ec2/v2.1.0"], remote);
+
+    release("2.1.0");
+    const res = publish();
+    expect(res.status).toEqual(0);
+    expect(git(["rev-parse", "main"], remote)).toEqual(v3);
+    expect(commitOf("ec2/v2.1.0")).toEqual(v2);
+    expect(git(["show", "main:ec2/version"], remote)).toEqual("3.0.0");
+  });
+
+  test("refuses a version older than the latest release", () => {
+    release("3.0.0");
+    expect(publish().status).toEqual(0);
+    const v3 = git(["rev-parse", "main"], remote);
+    release("2.1.0");
+    const res = publish();
+    expect(res.status).not.toEqual(0);
+    expect(res.stderr).toContain("awscc/v3.0.0 is already published");
+    expect(git(["rev-parse", "main"], remote)).toEqual(v3);
+    expect(remoteRefs()).not.toContain("refs/tags/awscc/v2.1.0");
+  });
+
+  test("refuses to tag a release commit that lacks the module", () => {
+    release("2.1.0", ["awscc", "ec2"]);
+    expect(publish().status).toEqual(0);
+    release("2.1.0");
+    const res = publish();
+    expect(res.status).not.toEqual(0);
+    expect(res.stderr).toContain("has no s3 module");
+    expect(remoteRefs()).not.toContain("refs/tags/s3/v2.1.0");
   });
 
   test("a dry run pushes nothing", () => {
