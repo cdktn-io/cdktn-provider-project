@@ -152,6 +152,11 @@ function latestRelease(refs) {
   return latest;
 }
 
+function setIdentity(work) {
+  git(["config", "user.name", process.env.GIT_USER_NAME || fail("GIT_USER_NAME is required")], work);
+  git(["config", "user.email", process.env.GIT_USER_EMAIL || fail("GIT_USER_EMAIL is required")], work);
+}
+
 function pushAtomically(work, url, refspecsFor, pending, done) {
   for (let i = 1; ; i++) {
     const refspecs = refspecsFor(pending);
@@ -176,6 +181,7 @@ function pushAtomically(work, url, refspecsFor, pending, done) {
 // commit and leave the branch alone, which may have moved on since.
 function restoreTags(modules, missing, existing, url, work) {
   git(["init", "--quiet", work]);
+  setIdentity(work);
   retry("git fetch", () =>
     git(["fetch", "--quiet", "--depth", "1", "--no-tags", url, "refs/tags/" + existing + ":refs/tags/" + existing], work, {
       allowFail: true,
@@ -223,8 +229,7 @@ function main(dist) {
     return git([...args, url, work], undefined, { allowFail: true });
   });
   if (!hasBranch) git(["checkout", "--quiet", "-B", BRANCH], work);
-  git(["config", "user.name", process.env.GIT_USER_NAME || fail("GIT_USER_NAME is required")], work);
-  git(["config", "user.email", process.env.GIT_USER_EMAIL || fail("GIT_USER_EMAIL is required")], work);
+  setIdentity(work);
   const parent = git(["rev-parse", "--verify", "--quiet", "HEAD"], work, { allowFail: true }).stdout.trim();
 
   // Same sync as publib: replace every top-level module, keep everything else.
