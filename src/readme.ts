@@ -137,7 +137,17 @@ Where \`<version>\` is the version of the prebuilt provider you would like to us
 within the [go.mod](https://${packageInfo.publishToGo?.moduleName}/blob/main/${
       packageInfo.publishToGo?.packageName
     }/go.mod#L1) file.
+${
+  packageInfo.goModuleSplit
+    ? `
+That module holds the provider itself. Resources and data sources are published as one module per group, each in its own top-level directory of the [Go repository](https://${packageInfo.publishToGo?.moduleName}):
 
+\`go get ${packageInfo.publishToGo?.moduleName}/<group>/<version>\`
+
+and imported as \`${packageInfo.publishToGo?.moduleName}/<group>/<version>/<resource>\`.
+`
+    : ""
+}
 ## Docs
 
 Find auto-generated docs for this provider here: 
