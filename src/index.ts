@@ -25,8 +25,11 @@ import { ApplySelfMutationPatchScriptFile } from "./scripts/apply-self-mutation-
 import { CheckForUpgradesScriptFile } from "./scripts/check-for-upgrades";
 import { ShouldReleaseScriptFile } from "./scripts/should-release";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
+import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
+
+export { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 
 // ensure new projects start with 1.0.0 so that every following breaking change leads to an increased major version
 const MIN_MAJOR_VERSION = 1;
@@ -195,6 +198,17 @@ export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
    * @default - false
    */
   readonly pypiTrustedPublishing?: boolean;
+  /**
+   * Generate bindings with struct dedup, by setting `CDKTN_STRUCT_DEDUP_MODE`
+   * on the `fetch` task.
+   *
+   * Changes the generated API, so turning it on or off is a major release.
+   * Needs a cdktn whose provider generator supports the mode; older versions
+   * ignore the variable.
+   *
+   * @default - no dedup
+   */
+  readonly structDedup?: StructDedupOptions;
 }
 
 // To deprecate npm, PyPI, Maven and NuGet releases see the README.
@@ -560,6 +574,14 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       `nodeHeapSizeMb must be a positive safe integer (MiB), got ${options.nodeHeapSizeMb}`
     );
 
+    assert(
+      options.structDedup === undefined ||
+        Object.values(StructDedupMode).includes(options.structDedup.mode),
+      `structDedup.mode must be one of ${Object.values(StructDedupMode).join(
+        ", "
+      )}, got ${options.structDedup?.mode}`
+    );
+
     const maxOldSpaceSize = String(
       options.nodeHeapSizeMb ??
         (options.useCustomGithubRunner
@@ -692,6 +714,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       githubNamespace,
       deprecationDate,
       isDeprecated: !!isDeprecated,
+      structDedup: options.structDedup,
     });
     new CustomizedLicense(this, options.creationYear, options.licensee);
     new GithubIssues(this, { providerName });
