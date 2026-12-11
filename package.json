@@ -71,7 +71,7 @@
   },
   "peerDependencies": {
     "constructs": "^10.5.0",
-    "projen": "^0.104.27"
+    "projen": ">=0.104.27 <0.104.28"
   },
   "dependencies": {
     "change-case": "^4.1.2",

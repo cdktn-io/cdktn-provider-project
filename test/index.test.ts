@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { inc, satisfies } from "semver";
 import { parse as parseYaml } from "yaml";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
@@ -771,18 +772,28 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // `pnpm update` has nothing in range that clears the cooldown -- the whole task
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
-  // One minor wide, not one major: this template is compiled against the projen it
-  // pins, and projen 0.105 dropped an API src/index.ts uses. The old <major+1>
-  // bound let the fleet resolve it and broke synthesis on 32 of 33 repos.
-  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.(\d+)\.0$/);
-  const [floor, ceil] = range.split(" ");
-  expect(Number(ceil.replace("<", "").split(".")[1])).toBe(
-    Number(floor.replace(">=", "").split(".")[1]) + 1
-  );
 
-  // The upper bound matters as much as the floor: setting `projenVersion` takes
-  // projen out of the ncu `--target=minor` step, which only rewrites deps
-  // recorded as `*`, so the range must permit minor moves or the fleet freezes.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const built = (require("projen/package.json") as { version: string }).version;
+
+  // The invariant, not the format string: the fleet resolves the projen this
+  // package was compiled against, and nothing above it. src/index.ts has the
+  // two incidents that set the ceiling.
+  expect(satisfies(built, range)).toBe(true);
+  expect(satisfies(inc(built, "patch")!, range)).toBe(false);
+  expect(satisfies(inc(built, "minor")!, range)).toBe(false);
+
+  // Not an exact pin: the matured patches below `built` are what `pnpm update`
+  // resolves during the cooldown. A `.0` build target collapses the range to a
+  // single version and brings awscc's ERR_PNPM_NO_MATURE_MATCHING_VERSION back,
+  // so the peer range in .projenrc.ts must name a patch >= 1.
+  const [major, minor, patch] = built.split(".");
+  expect(Number(patch)).toBeGreaterThan(0);
+  expect(satisfies(`${major}.${minor}.0`, range)).toBe(true);
+
+  // Setting `projenVersion` takes projen out of the ncu `--target=minor` step,
+  // which only rewrites deps recorded as `*`, so this template is the only thing
+  // that moves the fleet's projen. That freeze is the point.
   const ncuStep = JSON.parse(snapshot[".projen/tasks.json"])
     .tasks.upgrade.steps.map(
       (step: { execArgs?: string[] }) => step.execArgs ?? []

@@ -82,29 +82,36 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = ["@cdktn/*", "cdktn", "cdktn-cli"];
  * ten hours after projen 0.101.31 shipped. Only a bootstrap can plant such a
  * floor; the upgrade path installs matured versions by construction.
  *
- * Starting the range at the installed minor always leaves matured versions in
- * range, and relaxes nothing -- the cooldown still decides which one lands.
+ * Starting at the installed minor's `.0` always leaves matured versions in range,
+ * and relaxes nothing -- the cooldown still decides which one lands. An exact pin
+ * would plant that one-version floor all over again.
  *
- * The bound is one minor wide, not one major. This class is compiled against the
- * projen pinned here, so a provider repo resolving a newer minor runs our
- * compiled code against an API we never built against. That is not theoretical:
- * projen 0.105 dropped `PnpmWorkspaceYamlSchemaNodeLinker`, which this file uses,
- * and the earlier `<major+1>` bound let the fleet resolve it -- synthesis then
- * died with "Cannot read properties of undefined (reading 'HOISTED')" on 32 of 33
- * provider repos on 2026-11-30. Node 24 can require() the ESM-only `dax` that
- * projen 0.105 pulls in, so the repos got far enough to hit the enum; jest 29
- * cannot, which is why this template is still on 0.104.
+ * Ceiling one patch above the installed version: this class rewrites a step inside
+ * projen's private self-mutation job, so a repo resolving a projen we never
+ * compiled against runs our code against a shape we never saw. Both looser bounds
+ * were corrected the hard way -- `<major+1>` admitted 0.105, which dropped an API
+ * this file uses (32 of 33 repos, 2026-11-30), and `<minor+1>` admitted 0.104.29,
+ * which moved that job into its own workflow in a patch release (projen#5065;
+ * datadog and the template sync, 2026-12-09).
  *
- * Advancing the fleet's projen minor is therefore a deliberate act: bump the pin
- * here, fix whatever the new minor removed, release. That is the alignment
- * cdktn-provider-project#32 asks for -- the template now tests against the same
- * minor its consumers resolve.
+ * Bumping the fleet's projen is therefore deliberate: raise the peer range in
+ * .projenrc.ts, fix what moved, release. Pick a patch >= 1 that has already
+ * cleared the cooldown -- at a `.0` the range collapses to one version and the
+ * floor above stops buying anything.
  */
 function defaultProjenVersion(): string {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { version } = require("projen/package.json") as { version: string };
-  const [major, minor] = version.split(".");
-  return `>=${major}.${minor}.0 <${major}.${Number(minor) + 1}.0`;
+  const parsed = /^(\d+)\.(\d+)\.(\d+)$/.exec(version);
+  // A prerelease needs a prerelease-tagged comparator to satisfy a range, so
+  // `<patch+1>` would exclude the installed version while still admitting the
+  // stable patch above it -- precisely what the ceiling exists to keep out.
+  assert(
+    parsed,
+    `projen ${version} is not a plain major.minor.patch, so the generated range would not admit it`
+  );
+  const [, major, minor, patch] = parsed;
+  return `>=${major}.${minor}.0 <${major}.${minor}.${Number(patch) + 1}`;
 }
 
 export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {

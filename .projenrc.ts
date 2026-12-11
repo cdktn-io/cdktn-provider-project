@@ -55,7 +55,12 @@ const project = new cdk.JsiiProject({
   // which is what jsii wants (JSII6) and is what CI then compiles against. Keep
   // the projen floor at the version the fleet resolves -- upgrade-main takes
   // latest, so a floor that lags means CI tests something no provider repo runs.
-  peerDeps: ["projen@^0.104.27", "constructs@^10.5.0"],
+  //
+  // One patch wide, not a caret: defaultProjenVersion() derives the range it
+  // writes into every provider repo from the version installed *here*, so a caret
+  // would let a fresh install widen that generated ceiling past what CI compiled
+  // against. src/index.ts has the rationale for the bound itself.
+  peerDeps: ["projen@>=0.104.27 <0.104.28", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
   // shells out to `npm pack`, which follows those symlinks and emits `..`-escaping

@@ -1411,7 +1411,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -2402,7 +2402,7 @@ You can also visit a hosted version of the documentation on [constructs.dev](htt
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "typescript": "~5.2.0"
   },
   "peerDependencies": {
@@ -4547,7 +4547,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -5706,7 +5706,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -8324,7 +8324,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -9483,7 +9483,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -12101,7 +12101,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -13260,7 +13260,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -15879,7 +15879,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -17038,7 +17038,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -19656,7 +19656,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -20815,7 +20815,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -23451,7 +23451,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.105.0",
+      "version": ">=0.104.0 <0.104.28",
       "type": "build"
     },
     {
@@ -24610,7 +24610,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.3.0",
-    "projen": ">=0.104.0 <0.105.0",
+    "projen": ">=0.104.0 <0.104.28",
     "semver": "^7.5.3",
     "typescript": "~5.3.0"
   },
