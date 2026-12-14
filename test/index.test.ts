@@ -773,27 +773,41 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
 
+  // Read from *our* package.json, not `require("projen/package.json")`: the
+  // latter is what the implementation used to do, and it resolves in whichever
+  // node_modules the synth runs from -- so the test would have agreed with the
+  // code no matter which projen a provider repo had installed.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const built = (require("projen/package.json") as { version: string }).version;
+  const own = require("../package.json");
+  const declared: string = own.peerDependencies.projen;
+  const floor = /^>=(\d+\.\d+\.\d+) </.exec(declared)![1];
+
+  // projen pins the dev copy to the peer floor (JSII6), so the floor is also what
+  // CI compiled and snapshotted against. Assert that here rather than inferring it.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const installed = require("projen/package.json").version;
+  expect(installed).toBe(floor);
 
   // The invariant, not the format string: the fleet resolves the projen this
   // package was compiled against, and nothing above it. src/index.ts has the
   // two incidents that set the ceiling.
-  expect(satisfies(built, range)).toBe(true);
-  expect(satisfies(inc(built, "patch")!, range)).toBe(false);
-  expect(satisfies(inc(built, "minor")!, range)).toBe(false);
+  expect(satisfies(floor, range)).toBe(true);
+  expect(satisfies(inc(floor, "patch")!, range)).toBe(false);
+  expect(satisfies(inc(floor, "minor")!, range)).toBe(false);
 
-  // Not an exact pin: the matured patches below `built` are what `pnpm update`
-  // resolves during the cooldown. A `.0` build target collapses the range to a
-  // single version and brings awscc's ERR_PNPM_NO_MATURE_MATCHING_VERSION back,
-  // so the peer range in .projenrc.ts must name a patch >= 1.
-  const [major, minor, patch] = built.split(".");
+  // Not an exact pin: the matured patches below the floor are what `pnpm update`
+  // resolves during the cooldown. A `.0` floor collapses the range to a single
+  // version and brings awscc's ERR_PNPM_NO_MATURE_MATCHING_VERSION back, so the
+  // peer range in .projenrc.ts must name a patch >= 1.
+  const [major, minor, patch] = floor.split(".");
   expect(Number(patch)).toBeGreaterThan(0);
   expect(satisfies(`${major}.${minor}.0`, range)).toBe(true);
 
   // Setting `projenVersion` takes projen out of the ncu `--target=minor` step,
-  // which only rewrites deps recorded as `*`, so this template is the only thing
-  // that moves the fleet's projen. That freeze is the point.
+  // which only rewrites deps recorded as `*`, so nothing automated moves the
+  // fleet's projen. That freeze is the point. The synth itself runs under
+  // whatever cdktn-repository-manager's `pnpm add -D projen@<version>` installed,
+  // which is pinned exactly and moves with the peer range above.
   const ncuStep = JSON.parse(snapshot[".projen/tasks.json"])
     .tasks.upgrade.steps.map(
       (step: { execArgs?: string[] }) => step.execArgs ?? []
