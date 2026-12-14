@@ -775,8 +775,9 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
 
   // Read from *our* package.json, not `require("projen/package.json")`: the
   // latter is what the implementation used to do, and it resolves in whichever
-  // node_modules the synth runs from -- so the test would have agreed with the
-  // code no matter which projen a provider repo had installed.
+  // node_modules the synth runs from. Reading the right source here is not proof
+  // on its own -- the two are equal in CI, so this test passes either way. See
+  // projen-range-source.test.ts, which mocks them apart.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const own = require("../package.json");
   const declared: string = own.peerDependencies.projen;
