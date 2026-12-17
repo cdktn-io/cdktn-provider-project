@@ -23,11 +23,30 @@ import { PackageInfo } from "./package-info";
 import { ProviderUpgrade } from "./provider-upgrade";
 import { ApplySelfMutationPatchScriptFile } from "./scripts/apply-self-mutation-patch";
 import { CheckForUpgradesScriptFile } from "./scripts/check-for-upgrades";
+import {
+  GO_MODULE_GROUPS_FILE,
+  GO_MODULE_GROUPS_SCRIPT,
+  GoModuleGroupsScriptFile,
+  GoModuleSplitOptions,
+} from "./scripts/go-module-groups";
+import {
+  PUBLISH_GO_MODULES_SCRIPT,
+  PublishGoModulesScriptFile,
+} from "./scripts/publish-go-modules";
 import { ShouldReleaseScriptFile } from "./scripts/should-release";
+import {
+  SPLIT_GO_MODULES_SCRIPT,
+  SplitGoModulesScriptFile,
+} from "./scripts/split-go-modules";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
 import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
+
+export {
+  GoModuleGrouping,
+  GoModuleSplitOptions,
+} from "./scripts/go-module-groups";
 
 // ensure new projects start with 1.0.0 so that every following breaking change leads to an increased major version
 const MIN_MAJOR_VERSION = 1;
@@ -213,6 +232,17 @@ export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
    * @default - false
    */
   readonly pypiTrustedPublishing?: boolean;
+  /**
+   * Publish the Go bindings as a base module (provider, jsii runtime) plus one
+   * module per resource group, so that no module exceeds the Go module proxy's
+   * 500 MiB limit. Changes every resource's Go import path.
+   *
+   * Groups are recorded in `go-module-groups.json`, which `fetch` refreshes
+   * using the provider's conventions and which never reassigns a type.
+   *
+   * @default - a single Go module
+   */
+  readonly goModuleSplit?: GoModuleSplitOptions;
 }
 
 // To deprecate npm, PyPI, Maven and NuGet releases see the README.
@@ -295,6 +325,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       mavenOrg = "cdktn",
       npmTrustedPublishing,
       pypiTrustedPublishing,
+      goModuleSplit,
     } = options;
 
     const [fqproviderName, providerVersion] = terraformProvider.split("@");
@@ -407,6 +438,14 @@ export class CdktnProviderProject extends cdk.JsiiProject {
             name: "Copy the README file to the parent directory",
             run: "cp .repo/dist/go/*/README.md .repo/dist/go/README.md",
           },
+          ...(goModuleSplit
+            ? [
+                {
+                  name: "Split into per-group Go modules",
+                  run: `node .repo/${SPLIT_GO_MODULES_SCRIPT} .repo/dist/go`,
+                },
+              ]
+            : []),
           ...(isDeprecated ? [goModuleDeprecationStep(providerName)] : []),
           {
             name: "Collect go Artifact",
@@ -414,6 +453,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
           },
         ],
       },
+      goModuleSplit,
     };
 
     const workflowRunsOn = options.useCustomGithubRunner
@@ -678,6 +718,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       appTokenRepository: isDeprecated
         ? undefined
         : packageInfo.publishToGo?.moduleName?.split("/").pop() ?? "",
+      splitModules: !!goModuleSplit,
     });
 
     // Fix maven issue (https://github.com/cdklabs/publib/pull/777)
@@ -712,6 +753,14 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       isDeprecated: !!isDeprecated,
     });
     new CustomizedLicense(this, options.creationYear, options.licensee);
+    if (goModuleSplit) {
+      new GoModuleGroupsScriptFile(this, providerName, goModuleSplit);
+      new SplitGoModulesScriptFile(this);
+      new PublishGoModulesScriptFile(this);
+      new GoSplitBuildCheck(this);
+      this.tasks.tryFind("fetch")!.exec(`node ${GO_MODULE_GROUPS_SCRIPT}`);
+      this.npmignore?.exclude(`/${GO_MODULE_GROUPS_FILE}`);
+    }
     new GithubIssues(this, { providerName });
     new AutoApprove(this);
     new AutoCloseCommunityIssues(this, { providerName });
@@ -1143,7 +1192,9 @@ class NugetTrustedPublishingPatch extends Component {
  *   version rather than a copy of it. Applies to deprecated projects too: they
  *   still run this job, so they still need pnpm on PATH;
  * - pushes the module with a GitHub App installation token instead of the
- *   default `GO_GITHUB_TOKEN` secret, when `appTokenRepository` is given.
+ *   default `GO_GITHUB_TOKEN` secret, when `appTokenRepository` is given;
+ * - publishes split modules with publish-go-modules.js instead of publib,
+ *   which pushes each of the hundreds of tags separately.
  *
  * Runs in preSynthesize for two reasons: the publish jobs are added by Release
  * during synthesis, so the job does not exist at construction time, and
@@ -1156,13 +1207,15 @@ class NugetTrustedPublishingPatch extends Component {
  */
 class GoPublishJobPatch extends Component {
   private readonly appTokenRepository?: string;
+  private readonly splitModules: boolean;
 
   constructor(
     private readonly nodeProject: cdk.JsiiProject,
-    options: { appTokenRepository?: string }
+    options: { appTokenRepository?: string; splitModules?: boolean }
   ) {
     super(nodeProject);
     this.appTokenRepository = options.appTokenRepository;
+    this.splitModules = options.splitModules ?? false;
   }
 
   public preSynthesize() {
@@ -1190,14 +1243,20 @@ class GoPublishJobPatch extends Component {
       with: { version: this.nodeProject.package.pnpmVersion },
     });
 
-    if (!this.appTokenRepository) return;
-
     const index = steps.findIndex((s) => s.run?.includes("publib-golang"));
     const step = steps[index];
     assert(
       step?.env,
       "no publib-golang step with an env block in release_golang, please check if the Go publish token workaround still works!"
     );
+    if (this.splitModules) {
+      steps[index] = {
+        ...step,
+        run: `node .repo/${PUBLISH_GO_MODULES_SCRIPT} dist/go`,
+      };
+    }
+
+    if (!this.appTokenRepository) return;
 
     const goPublishToken = github.GithubCredentials.fromApp({
       appIdSecret: "PROJEN_APP_ID",
@@ -1217,6 +1276,29 @@ class GoPublishJobPatch extends Component {
     // rejected with "Invalid username or token". The clone still succeeds
     // because the -go repos are public, so only the push shows it.
     step.env.GITHUB_TOKEN = goPublishToken.tokenRef;
+  }
+}
+
+/**
+ * Runs the Go split in the build's package-go job too, so anything it rejects
+ * fails the upgrade PR instead of release_golang, after the other languages
+ * have already published.
+ */
+class GoSplitBuildCheck extends Component {
+  public preSynthesize() {
+    const workflow = github.GitHub.of(this.project)?.tryFindWorkflow("build");
+    const steps: JobStep[] | undefined = (workflow as any)?.jobs?.["package-go"]
+      ?.steps;
+    const index =
+      steps?.findIndex((s) => s.run?.includes("projen package:go")) ?? -1;
+    assert(
+      steps && index >= 0,
+      "no package:go step in the build's package-go job, please check if the Go split check still works!"
+    );
+    steps.splice(index + 1, 0, {
+      name: "Split into per-group Go modules",
+      run: `node .repo/${SPLIT_GO_MODULES_SCRIPT} .repo/dist/go`,
+    });
   }
 }
 

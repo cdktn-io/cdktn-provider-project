@@ -1,0 +1,3 @@
+# `data_awscc_s3_buckets`
+
+Refer to the Terraform Registry for docs: [`data_awscc_s3_buckets`](https://registry.terraform.io/providers/hashicorp/awscc/1.111.0/docs/data-sources/s3_buckets).
