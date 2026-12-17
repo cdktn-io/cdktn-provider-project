@@ -150,12 +150,20 @@ function registrations(root) {
 
 function namesData(text) {
   const owners = [];
-  let cur;
+  const open = [];
+  let depth = 0;
   let inPrefix = false;
   for (const line of text.split("\n")) {
     const s = line.trim();
     let m;
-    if ((m = /^(?:sub_)?service\s+"([^"]+)"\s*\{/.exec(s))) owners.push((cur = { name: m[1] }));
+    if ((m = /^(?:sub_)?service\s+"([^"]+)"\s*\{/.exec(s))) {
+      owners.push({ name: m[1] });
+      open.push({ owner: owners[owners.length - 1], depth: depth + 1 });
+    }
+    const cur = open.length > 0 ? open[open.length - 1].owner : undefined;
+    const braces = s.replace(/"(?:[^"\\]|\\.)*"/g, "");
+    depth += (braces.match(/\{/g) || []).length - (braces.match(/\}/g) || []).length;
+    while (open.length > 0 && depth < open[open.length - 1].depth) open.pop();
     if (/^resource_prefix\s*\{/.test(s)) {
       inPrefix = true;
       continue;

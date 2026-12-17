@@ -28,7 +28,7 @@ export class SplitGoModulesScriptFile extends FileBase {
 // module for its group, per ${GO_MODULE_GROUPS_FILE}.
 const fs = require("fs");
 const path = require("path");
-const { GROUP_NAME, loadMapping, resolve } = require("./${basename(
+const { GROUP_NAME, MAPPING_FILE, loadMapping, resolve } = require("./${basename(
       GO_MODULE_GROUPS_SCRIPT
     )}");
 
@@ -121,7 +121,14 @@ function main(distGo) {
     fail("no resource packages recognised in " + baseDir + "; has the generated doc comment format changed?");
   }
   const types = [...new Set(typed.map(([, tf]) => tf))].sort();
-  const { groups: groupOf, added, unplaced } = resolve(repoDir, types, loadMapping(repoDir));
+  const mapping = loadMapping(repoDir);
+  if (fs.existsSync(path.join(repoDir, MAPPING_FILE))) {
+    const missing = types.filter((t) => !(t in mapping));
+    if (missing.length > 0) {
+      fail(missing.length + " types not in " + MAPPING_FILE + "; run fetch to record them: " + missing.join(", "));
+    }
+  }
+  const { groups: groupOf, added, unplaced } = resolve(repoDir, types, mapping);
   if (unplaced.length > 0) fail("no group for: " + unplaced.join(", "));
 
   const moves = new Map();
@@ -177,7 +184,7 @@ function main(distGo) {
     console.log("  " + m + ": " + n + " bytes (" + pct(n) + " of the proxy limit)");
   }
   if (added.length > 0) {
-    console.log("  " + added.length + " types not in ${GO_MODULE_GROUPS_FILE}, placed by convention:");
+    console.log("  no ${GO_MODULE_GROUPS_FILE} yet, " + added.length + " types placed by convention:");
     for (const l of added) console.log("    " + l);
   }
   const over = sizes.filter(([, n]) => n > MAX_MODULE_BYTES);

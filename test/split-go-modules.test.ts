@@ -119,7 +119,9 @@ describe(GROUPS_SCRIPT, () => {
       "aws_instance",
       "aws_ebs_volume",
       "aws_ec2_fleet",
-      "aws_lb_hosted_zone_id"
+      "aws_lb_hosted_zone_id",
+      "aws_child_thing",
+      "aws_parent_thing"
     );
     const env = source({
       "names/data/names_data.hcl": [
@@ -141,6 +143,18 @@ describe(GROUPS_SCRIPT, () => {
         '    correct = "aws_ebs_"',
         "  }",
         "}",
+        // Attributes after a sub_service belong to its parent again.
+        'service "parent" {',
+        '  sub_service "child" {',
+        "    resource_prefix {",
+        '      correct = "aws_child_"',
+        "    }",
+        "  }",
+        "  resource_prefix {",
+        '    correct = "aws_parent_"',
+        "  }",
+        '  split_package = "parentpkg"',
+        "}",
         'service "elbv2" {',
         "  resource_prefix {",
         '    actual = "aws_(a?lb\\\\b|lb_listener)"',
@@ -153,10 +167,12 @@ describe(GROUPS_SCRIPT, () => {
     const res = run(GROUPS_SCRIPT, [], env);
     expect(res.stderr).toEqual("");
     expect(mapping()).toEqual({
+      aws_child_thing: "child",
       aws_ebs_volume: "ec2",
       aws_ec2_fleet: "ec2",
       aws_instance: "ec2",
       aws_lb_hosted_zone_id: "elbv2",
+      aws_parent_thing: "parentpkg",
     });
   });
 
@@ -316,18 +332,35 @@ type X interface{}
     );
   });
 
-  test("the mapping file wins; the convention places what it lacks", () => {
+  test("the mapping file wins over the convention", () => {
     setup();
-    writeMapping({ awscc_ec2_instance: "compute" });
+    writeMapping({ awscc_ec2_instance: "compute", awscc_s3_bucket: "s3" });
     const res = split();
     expect(res.status).toEqual(0);
     expect(fs.readdirSync(distGo).sort()).toEqual(["awscc", "compute", "s3"]);
-    expect(res.stdout).toContain("awscc_s3_bucket -> s3");
+  });
+
+  test("fails on a type missing from the mapping file", () => {
+    setup();
+    writeMapping({ awscc_ec2_instance: "compute" });
+    const res = split();
+    expect(res.status).not.toEqual(0);
+    expect(res.stderr).toContain(
+      "1 types not in go-module-groups.json; run fetch to record them: awscc_s3_bucket"
+    );
+  });
+
+  test("without a mapping file, the convention places every type", () => {
+    setup();
+    const res = split();
+    expect(res.status).toEqual(0);
+    expect(fs.readdirSync(distGo).sort()).toEqual(["awscc", "ec2", "s3"]);
+    expect(res.stdout).toContain("no go-module-groups.json yet, 2 types");
   });
 
   test("refuses a group that is not a valid path element", () => {
     setup();
-    writeMapping({ awscc_ec2_instance: "EC2" });
+    writeMapping({ awscc_ec2_instance: "EC2", awscc_s3_bucket: "s3" });
     const res = split();
     expect(res.status).not.toEqual(0);
     expect(res.stderr).toContain('awscc_ec2_instance (invalid group "EC2")');
@@ -775,6 +808,25 @@ test("Go publish splits and publishes atomically only when asked to", () => {
   expect(publish?.env?.PUBLIB_DRYRUN).toBeDefined();
 });
 
+test("the build's package-go job splits too, only when asked to", () => {
+  const buildSteps = (split?: GoModuleSplitOptions): Step[] =>
+    parseYaml(
+      synthSnapshot(getProject({ goModuleSplit: split }))[
+        ".github/workflows/build.yml"
+      ]
+    ).jobs["package-go"].steps;
+  expect(buildSteps().some((s) => s.run?.includes("split-go-modules"))).toBe(
+    false
+  );
+
+  const steps = buildSteps(SEGMENT);
+  const pkg = steps.findIndex((s) => s.run?.includes("projen package:go"));
+  expect(pkg).toBeGreaterThan(0);
+  expect(steps[pkg + 1].run).toEqual(
+    `node .repo/${SPLIT_SCRIPT} .repo/dist/go`
+  );
+});
+
 test("a deprecated split provider marks every module's go.mod", () => {
   const steps = goSteps(SEGMENT, true);
   const split = steps.findIndex((s) => s.run?.includes("split-go-modules"));
@@ -802,6 +854,9 @@ test("README explains the split Go modules", () => {
   ];
   expect(readme).toContain(
     "`go get github.com/cdktn-io/cdktn-provider-random-go/<group>/<version>`"
+  );
+  expect(readme).toContain(
+    "Keep the provider module and every group module you use on the same version."
   );
   expect(synthSnapshot(getProject())["README.md"]).not.toContain("<group>");
 });

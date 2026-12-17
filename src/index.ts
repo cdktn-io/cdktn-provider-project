@@ -735,6 +735,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       new GoModuleGroupsScriptFile(this, providerName, goModuleSplit);
       new SplitGoModulesScriptFile(this);
       new PublishGoModulesScriptFile(this);
+      new GoSplitBuildCheck(this);
       this.tasks.tryFind("fetch")!.exec(`node ${GO_MODULE_GROUPS_SCRIPT}`);
       this.npmignore?.exclude(`/${GO_MODULE_GROUPS_FILE}`);
     }
@@ -1294,6 +1295,29 @@ class GoPublishJobPatch extends Component {
     // rejected with "Invalid username or token". The clone still succeeds
     // because the -go repos are public, so only the push shows it.
     step.env.GITHUB_TOKEN = goPublishToken.tokenRef;
+  }
+}
+
+/**
+ * Runs the Go split in the build's package-go job too, so anything it rejects
+ * fails the upgrade PR instead of release_golang, after the other languages
+ * have already published.
+ */
+class GoSplitBuildCheck extends Component {
+  public preSynthesize() {
+    const workflow = github.GitHub.of(this.project)?.tryFindWorkflow("build");
+    const steps: JobStep[] | undefined = (workflow as any)?.jobs?.["package-go"]
+      ?.steps;
+    const index =
+      steps?.findIndex((s) => s.run?.includes("projen package:go")) ?? -1;
+    assert(
+      steps && index >= 0,
+      "no package:go step in the build's package-go job, please check if the Go split check still works!"
+    );
+    steps.splice(index + 1, 0, {
+      name: "Split into per-group Go modules",
+      run: `node .repo/${SPLIT_GO_MODULES_SCRIPT} .repo/dist/go`,
+    });
   }
 }
 

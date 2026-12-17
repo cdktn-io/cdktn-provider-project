@@ -145,6 +145,8 @@ That module holds the provider itself. Resources and data sources are published 
 \`go get ${packageInfo.publishToGo?.moduleName}/<group>/<version>\`
 
 and imported as \`${packageInfo.publishToGo?.moduleName}/<group>/<version>/<resource>\`.
+
+Keep the provider module and every group module you use on the same version. They share the provider's JavaScript assembly, which ships in the provider module, so a group module from another release may not match it at runtime.
 `
     : ""
 }
