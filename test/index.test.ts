@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
+import { inc, satisfies } from "semver";
 import { parse as parseYaml } from "yaml";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
@@ -771,18 +772,43 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
   // `pnpm update` has nothing in range that clears the cooldown -- the whole task
   // dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION, as awscc's did on 2026-08-10.
   expect(range).not.toBe("*");
-  // One minor wide, not one major: this template is compiled against the projen it
-  // pins, and projen 0.105 dropped an API src/index.ts uses. The old <major+1>
-  // bound let the fleet resolve it and broke synthesis on 32 of 33 repos.
-  expect(range).toMatch(/^>=(\d+)\.(\d+)\.0 <\1\.(\d+)\.0$/);
-  const [floor, ceil] = range.split(" ");
-  expect(Number(ceil.replace("<", "").split(".")[1])).toBe(
-    Number(floor.replace(">=", "").split(".")[1]) + 1
-  );
 
-  // The upper bound matters as much as the floor: setting `projenVersion` takes
-  // projen out of the ncu `--target=minor` step, which only rewrites deps
-  // recorded as `*`, so the range must permit minor moves or the fleet freezes.
+  // Read from *our* package.json, not `require("projen/package.json")`: the
+  // latter is what the implementation used to do, and it resolves in whichever
+  // node_modules the synth runs from. Reading the right source here is not proof
+  // on its own -- the two are equal in CI, so this test passes either way. See
+  // projen-range-source.test.ts, which mocks them apart.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const own = require("../package.json");
+  const declared: string = own.peerDependencies.projen;
+  const floor = /^>=(\d+\.\d+\.\d+) </.exec(declared)![1];
+
+  // projen pins the dev copy to the peer floor (JSII6), so the floor is also what
+  // CI compiled and snapshotted against. Assert that here rather than inferring it.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const installed = require("projen/package.json").version;
+  expect(installed).toBe(floor);
+
+  // The invariant, not the format string: the fleet resolves the projen this
+  // package was compiled against, and nothing above it. src/index.ts has the
+  // two incidents that set the ceiling.
+  expect(satisfies(floor, range)).toBe(true);
+  expect(satisfies(inc(floor, "patch")!, range)).toBe(false);
+  expect(satisfies(inc(floor, "minor")!, range)).toBe(false);
+
+  // Not an exact pin: the matured patches below the floor are what `pnpm update`
+  // resolves during the cooldown. A `.0` floor collapses the range to a single
+  // version and brings awscc's ERR_PNPM_NO_MATURE_MATCHING_VERSION back, so the
+  // peer range in .projenrc.ts must name a patch >= 1.
+  const [major, minor, patch] = floor.split(".");
+  expect(Number(patch)).toBeGreaterThan(0);
+  expect(satisfies(`${major}.${minor}.0`, range)).toBe(true);
+
+  // Setting `projenVersion` takes projen out of the ncu `--target=minor` step,
+  // which only rewrites deps recorded as `*`, so nothing automated moves the
+  // fleet's projen. That freeze is the point. The synth itself runs under
+  // whatever cdktn-repository-manager's `pnpm add -D projen@<version>` installed,
+  // which is pinned exactly and moves with the peer range above.
   const ncuStep = JSON.parse(snapshot[".projen/tasks.json"])
     .tasks.upgrade.steps.map(
       (step: { execArgs?: string[] }) => step.execArgs ?? []

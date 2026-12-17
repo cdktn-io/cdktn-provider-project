@@ -25,6 +25,7 @@ import { ApplySelfMutationPatchScriptFile } from "./scripts/apply-self-mutation-
 import { CheckForUpgradesScriptFile } from "./scripts/check-for-upgrades";
 import { ShouldReleaseScriptFile } from "./scripts/should-release";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
+import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
 
@@ -76,35 +77,52 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = ["@cdktn/*", "cdktn", "cdktn-cli"];
  * The `projen` range written into a generated provider's `package.json`.
  *
  * Unset, projen resolves its own dep to `^<exact version that synthed>`. That
- * one-version floor plus `cooldown: 4` means a repo synthed within four days of
- * a projen release has nothing installable in range, and the whole upgrade task
- * dies with ERR_PNPM_NO_MATURE_MATCHING_VERSION -- cdktn-provider-awscc, bootstrapped
- * ten hours after projen 0.101.31 shipped. Only a bootstrap can plant such a
- * floor; the upgrade path installs matured versions by construction.
+ * one-version floor plus `cooldown: 4` means a repo synthed within four days of a
+ * projen release has nothing installable in range, and the whole upgrade task dies
+ * with ERR_PNPM_NO_MATURE_MATCHING_VERSION -- cdktn-provider-awscc, bootstrapped
+ * ten hours after projen 0.101.31 shipped. Only a bootstrap can plant such a floor;
+ * the upgrade path installs matured versions by construction. Starting at the
+ * minor's `.0` always leaves matured versions in range and relaxes nothing -- the
+ * cooldown still decides which one lands.
  *
- * Starting the range at the installed minor always leaves matured versions in
- * range, and relaxes nothing -- the cooldown still decides which one lands.
+ * Ceiling one patch up: this class rewrites a step inside projen's private
+ * self-mutation job, so a repo resolving a projen we never compiled against runs
+ * our code against a shape we never saw. Both looser bounds were corrected the hard
+ * way -- `<major+1>` admitted 0.105, which dropped an API this file uses (32 of 33
+ * repos, 2026-11-30), and `<minor+1>` admitted 0.104.29, which moved that job into
+ * its own workflow in a patch release (projen#5065; datadog and the template sync,
+ * 2026-12-09). cdktn-provider-project#82 tracks supporting the new layout -- until
+ * then this bound is a freeze, not a safety net.
  *
- * The bound is one minor wide, not one major. This class is compiled against the
- * projen pinned here, so a provider repo resolving a newer minor runs our
- * compiled code against an API we never built against. That is not theoretical:
- * projen 0.105 dropped `PnpmWorkspaceYamlSchemaNodeLinker`, which this file uses,
- * and the earlier `<major+1>` bound let the fleet resolve it -- synthesis then
- * died with "Cannot read properties of undefined (reading 'HOISTED')" on 32 of 33
- * provider repos on 2026-11-30. Node 24 can require() the ESM-only `dax` that
- * projen 0.105 pulls in, so the repos got far enough to hit the enum; jest 29
- * cannot, which is why this template is still on 0.104.
+ * Both ends come from our own declared peer floor, not from
+ * `require("projen/package.json")`: that resolves in the *consumer* at synth time,
+ * so the ceiling would track whatever projen each provider repo happened to install
+ * rather than the one this class was compiled against.
  *
- * Advancing the fleet's projen minor is therefore a deliberate act: bump the pin
- * here, fix whatever the new minor removed, release. That is the alignment
- * cdktn-provider-project#32 asks for -- the template now tests against the same
- * minor its consumers resolve.
+ * The range does not govern the synth itself. cdktn-repository-manager runs
+ * `pnpm add -D projen@<version>` before `npx projen`, so that pin -- exact, three
+ * sites -- decides what this code runs under, and it drifting ahead is what broke
+ * 2026-12-09. Nothing proposes a bump either: the generated ncu step excludes
+ * projen, `pnpm update` cannot leave the range, and projen bundles its runtime deps
+ * (`yaml`, `dax`, ...) where no audit of ours can see them. So watch `latest` and
+ * bump deliberately -- raise the peer range in .projenrc.ts, move the three pins
+ * with it, fix what moved, release, deploy. Pick a patch >= 1 that has cleared the
+ * cooldown; at a `.0` the range collapses to one version and the floor above stops
+ * buying anything.
  */
 function defaultProjenVersion(): string {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { version } = require("projen/package.json") as { version: string };
-  const [major, minor] = version.split(".");
-  return `>=${major}.${minor}.0 <${major}.${Number(minor) + 1}.0`;
+  const ownPackage = require("../package.json");
+  const declared: string = ownPackage.peerDependencies.projen;
+  const parsed = /^>=(\d+)\.(\d+)\.(\d+) </.exec(declared);
+  assert(
+    parsed,
+    `peerDependencies.projen is ${JSON.stringify(
+      declared
+    )}; it must open with an exact ">=major.minor.patch" floor for the fleet's range to be derived from it`
+  );
+  const [, major, minor, patch] = parsed;
+  return `>=${major}.${minor}.0 <${major}.${minor}.${Number(patch) + 1}`;
 }
 
 export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
@@ -915,51 +933,10 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       run: "git checkout package.json",
     });
 
-    // projen's generated self-mutation "Apply patch" step runs a bare `git
-    // apply`, which has a hard ~1GiB input limit, and swallows any real
-    // failure behind `|| echo "Empty patch. Skipping."` -- so a patch that's
-    // merely too large is misreported as empty, and the next step (git
-    // commit/push) dies confusingly with "nothing to commit". Replace it with
-    // a script that falls back to a chunked apply on failure and always fails
-    // the job loudly on a genuine error. `GithubWorkflow.addJob`/`get jobs()`
-    // only shallow-copy the top level, so mutating the found step's `.run` in
-    // place here is picked up at synth -- no addOverride/JsonPatch needed.
     const applyPatchScript = new ApplySelfMutationPatchScriptFile(this, {});
-    const selfMutationWorkflow = (this.buildWorkflow as any).workflow;
-    const selfMutationJob = selfMutationWorkflow.jobs["self-mutation"];
-    assert(
-      selfMutationJob,
-      "self-mutation job not found in the build workflow, please check if the workaround still works!"
-    );
-    const selfMutationSteps: any[] = selfMutationJob.steps;
-    const applyPatchStep = selfMutationSteps.find(
-      (it: any) => it.name === "Apply patch"
-    );
-    assert(
-      applyPatchStep,
-      "Apply patch step not found in self-mutation job, please check if the workaround still works!"
-    );
-    assert(
-      typeof applyPatchStep.run === "string" &&
-        applyPatchStep.run.includes("git apply") &&
-        applyPatchStep.run.includes("${{ runner.temp }}/repo.patch"),
-      `Apply patch step no longer runs git apply on \${{ runner.temp }}/repo.patch, please check if the workaround still works! Got: ${JSON.stringify(
-        applyPatchStep.run
-      )}`
-    );
-    const applyPatchRun = `node ./${applyPatchScript.path} "\${{ runner.temp }}/repo.patch"`;
-    applyPatchStep.run = applyPatchRun;
-    // `get jobs()` is documented as returning "a read-only copy"; it happens to
-    // be a shallow one today, which is why mutating the step above lands. If a
-    // future projen deep-copies or freezes it, the asserts above would still
-    // pass while the step silently kept its original `git apply` -- exactly the
-    // drift those asserts exist to catch. Re-read through the getter to prove
-    // the mutation took.
-    assert(
-      selfMutationWorkflow.jobs["self-mutation"].steps.some(
-        (it: any) => it.run === applyPatchRun
-      ),
-      "Mutating the Apply patch step in place no longer affects the synthesized workflow, please check if the workaround still works!"
+    replaceApplySelfMutationPatchStep(
+      (this.buildWorkflow as any).workflow,
+      `node ./${applyPatchScript.path} "\${{ runner.temp }}/repo.patch"`
     );
 
     new CopyrightHeaders(this);

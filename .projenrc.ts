@@ -52,10 +52,16 @@ const project = new cdk.JsiiProject({
   typescriptVersion,
   jsiiVersion: typescriptVersion,
   // NOTE: projen pins the dev copies of these peers to the *floor* of each range,
-  // which is what jsii wants (JSII6) and is what CI then compiles against. Keep
-  // the projen floor at the version the fleet resolves -- upgrade-main takes
-  // latest, so a floor that lags means CI tests something no provider repo runs.
-  peerDeps: ["projen@^0.104.27", "constructs@^10.5.0"],
+  // which is what jsii wants (JSII6) and is what CI then compiles against.
+  //
+  // So the projen floor below is both what CI tests against and the version
+  // defaultProjenVersion() derives the range it writes into every provider repo
+  // from. It has to move in lockstep with cdktn-repository-manager's three
+  // `pnpm add -D projen@<version>` pins, which decide what the fleet's synth
+  // actually runs under. One patch wide rather than a caret so a consumer already
+  // on a newer patch gets an unmet-peer warning; pnpm only warns, so this guards
+  // nothing on its own. src/index.ts has the rationale for the bound itself.
+  peerDeps: ["projen@>=0.104.27 <0.104.28", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
   // shells out to `npm pack`, which follows those symlinks and emits `..`-escaping
