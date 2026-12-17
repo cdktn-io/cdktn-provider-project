@@ -116,12 +116,27 @@ describe(SCRIPT, () => {
   test("follows the mapping file", () => {
     fs.writeJsonSync(path.join(repo, "go-module-groups.json"), {
       awscc_ec2_instance: "compute",
+      awscc_s3_bucket: "s3",
     });
     expect(run().status).toEqual(0);
     expect(read("ec2Instance.go.md")).toContain(
       `import "${MOD}/compute/v2/ec2instance"`
     );
     expect(read("s3Bucket.go.md")).toContain(`import "${MOD}/s3/v2/s3bucket"`);
+  });
+
+  test("fails on a type missing from the mapping file", () => {
+    fs.writeJsonSync(path.join(repo, "go-module-groups.json"), {
+      awscc_ec2_instance: "compute",
+    });
+    const res = run();
+    expect(res.status).not.toEqual(0);
+    expect(res.stderr).toContain(
+      "1 types not in go-module-groups.json; run fetch to record them: awscc_s3_bucket"
+    );
+    expect(read("ec2Instance.go.md")).toContain(
+      `import "${MOD}/awscc/v2/ec2instance"`
+    );
   });
 
   // docgen regenerates docs/ from scratch, so a page set with nothing to map

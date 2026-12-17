@@ -32,7 +32,7 @@ export class RewriteGoDocsScriptFile extends FileBase {
 // to the group module per ${GO_MODULE_GROUPS_FILE}, as split-go-modules.js lays it out.
 const fs = require("fs");
 const path = require("path");
-const { loadMapping, resolve } = require("./go-module-groups.js");
+const { MAPPING_FILE, loadMapping, resolve } = require("./go-module-groups.js");
 
 const GO = ${JSON.stringify(this.go)};
 const DOC_LINK =
@@ -61,7 +61,14 @@ function main(docsDir) {
   if (pages.length === 0) fail("no resource pages recognised in " + docsDir);
 
   const types = [...new Set(pages.map((p) => p.tf))].sort();
-  const { groups, unplaced } = resolve(repoDir, types, loadMapping(repoDir));
+  const mapping = loadMapping(repoDir);
+  if (fs.existsSync(path.join(repoDir, MAPPING_FILE))) {
+    const missing = types.filter((t) => !(t in mapping));
+    if (missing.length > 0) {
+      fail(missing.length + " types not in " + MAPPING_FILE + "; run fetch to record them: " + missing.join(", "));
+    }
+  }
+  const { groups, unplaced } = resolve(repoDir, types, mapping);
   if (unplaced.length > 0) fail("no group for: " + unplaced.join(", "));
   const byPkg = new Map(pages.map((p) => [p.pkg, groups[p.tf]]));
   const bySubmodule = new Map(pages.map((p) => [p.submodule, groups[p.tf]]));
