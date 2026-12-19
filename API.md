@@ -1601,6 +1601,7 @@ const cdktnProviderProjectOptions: CdktnProviderProjectOptions = { ... }
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.nodeHeapSizeMb">nodeHeapSizeMb</a></code> | <code>number</code> | V8 heap ceiling in MiB, written as `--max-old-space-size` into the global `NODE_OPTIONS` in `.projen/tasks.json`. |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.nugetOrg">nugetOrg</a></code> | <code>string</code> | defaults to "Io.Cdktn". |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.pypiTrustedPublishing">pypiTrustedPublishing</a></code> | <code>boolean</code> | Use trusted publishing for publishing to pypi.org Needs to be pre-configured on PyPI to work. |
+| <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.structDedup">structDedup</a></code> | <code><a href="#@cdktn/provider-project.StructDedupOptions">StructDedupOptions</a></code> | Generate bindings with struct dedup, by setting `CDKTN_STRUCT_DEDUP_MODE` on the `fetch` task. |
 | <code><a href="#@cdktn/provider-project.CdktnProviderProjectOptions.property.useCustomGithubRunner">useCustomGithubRunner</a></code> | <code>boolean</code> | *No description.* |
 
 ---
@@ -4411,6 +4412,27 @@ from ACTIONS_ID_TOKEN_REQUEST_URL, which is available on any runner with
 
 ---
 
+##### `structDedup`<sup>Optional</sup> <a name="structDedup" id="@cdktn/provider-project.CdktnProviderProjectOptions.property.structDedup"></a>
+
+```typescript
+public readonly structDedup: StructDedupOptions;
+```
+
+- *Type:* <a href="#@cdktn/provider-project.StructDedupOptions">StructDedupOptions</a>
+- *Default:* no dedup
+
+Generate bindings with struct dedup, by setting `CDKTN_STRUCT_DEDUP_MODE` on the `fetch` task.
+
+`fetch` also keeps `struct-registry.txt`, so a struct keeps its
+List/OutputReference classes across provider releases, and the build
+fails unless that file covers `src/` and keeps every name the last
+release had.
+
+Changes the generated API, so turning it on or off is a major release.
+Needs cdktn >= 0.25.3.
+
+---
+
 ##### `useCustomGithubRunner`<sup>Optional</sup> <a name="useCustomGithubRunner" id="@cdktn/provider-project.CdktnProviderProjectOptions.property.useCustomGithubRunner"></a>
 
 ```typescript
@@ -4479,6 +4501,34 @@ For `SERVICES_DIRECTORY`: path of the services directory in the provider source.
 
 ---
 
+### StructDedupOptions <a name="StructDedupOptions" id="@cdktn/provider-project.StructDedupOptions"></a>
+
+#### Initializer <a name="Initializer" id="@cdktn/provider-project.StructDedupOptions.Initializer"></a>
+
+```typescript
+import { StructDedupOptions } from '@cdktn/provider-project'
+
+const structDedupOptions: StructDedupOptions = { ... }
+```
+
+#### Properties <a name="Properties" id="Properties"></a>
+
+| **Name** | **Type** | **Description** |
+| --- | --- | --- |
+| <code><a href="#@cdktn/provider-project.StructDedupOptions.property.mode">mode</a></code> | <code><a href="#@cdktn/provider-project.StructDedupMode">StructDedupMode</a></code> | *No description.* |
+
+---
+
+##### `mode`<sup>Required</sup> <a name="mode" id="@cdktn/provider-project.StructDedupOptions.property.mode"></a>
+
+```typescript
+public readonly mode: StructDedupMode;
+```
+
+- *Type:* <a href="#@cdktn/provider-project.StructDedupMode">StructDedupMode</a>
+
+---
+
 
 
 ## Enums <a name="Enums" id="Enums"></a>
@@ -4514,6 +4564,28 @@ terraform-provider-aws `names/data/names_data.hcl` (`resource_prefix`, `split_pa
 ##### `SERVICES_DIRECTORY` <a name="SERVICES_DIRECTORY" id="@cdktn/provider-project.GoModuleGrouping.SERVICES_DIRECTORY"></a>
 
 The `<servicesPath>/<pkg>` directory of the provider source that registers the type (google, google-beta).
+
+---
+
+
+### StructDedupMode <a name="StructDedupMode" id="@cdktn/provider-project.StructDedupMode"></a>
+
+Values of cdktn's `CDKTN_STRUCT_DEDUP_MODE`.
+
+#### Members <a name="Members" id="Members"></a>
+
+| **Name** | **Description** |
+| --- | --- |
+| <code><a href="#@cdktn/provider-project.StructDedupMode.COMPAT">COMPAT</a></code> | Keeps every struct interface name; |
+
+---
+
+##### `COMPAT` <a name="COMPAT" id="@cdktn/provider-project.StructDedupMode.COMPAT"></a>
+
+Keeps every struct interface name;
+
+shares the List/OutputReference classes
+and mappers of identically shaped structs.
 
 ---
 
