@@ -733,6 +733,24 @@ test("transitive packages with advisories get upgraded after a dep upgrade", () 
   expect(script).toContain("Infinity");
 });
 
+test("provider-upgrade refreshes flagged transitives before fetching", () => {
+  // The upgrade PR is cut from main's lockfile. A transitive advisory published
+  // since the last weekly upgrade fails its audit gate (cross-spawn
+  // GHSA-ghv9-86vm-4v8m on aws#130 and awscc#43) unless the PR refreshes it too.
+  const workflow = parseYaml(
+    synthSnapshot(getProject())[".github/workflows/provider-upgrade.yml"]
+  ) as { jobs: { upgrade: { steps: { run?: string; if?: string }[] } } };
+  const steps = workflow.jobs.upgrade.steps;
+
+  const refresh = steps.findIndex(
+    (s) => s.run === "node ./scripts/upgrade-vulnerable-transitives.js"
+  );
+  const fetch = steps.findIndex((s) => s.run === "pnpm run fetch");
+  expect(refresh).toBeGreaterThan(-1);
+  expect(refresh).toBeLessThan(fetch);
+  expect(steps[refresh].if).toBe(steps[fetch].if);
+});
+
 test("the transitive upgrade matches the gate and cooldown it exists to satisfy", () => {
   const snapshot = synthSnapshot(getProject());
   const script = snapshot["scripts/upgrade-vulnerable-transitives.js"];
