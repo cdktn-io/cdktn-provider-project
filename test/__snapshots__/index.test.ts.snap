@@ -3524,6 +3524,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -4430,11 +4434,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
@@ -7301,6 +7305,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -8207,11 +8215,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
@@ -11078,6 +11086,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -11984,11 +11996,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
@@ -14855,6 +14867,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -15762,11 +15778,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
@@ -18633,6 +18649,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -19539,11 +19559,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
@@ -22416,6 +22436,10 @@ jobs:
         id: current_version
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         run: echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT
+      - name: Refresh audit-flagged transitives
+        id: refresh_audit-flagged_transitives
+        if: \${{ steps.check_version.outputs.new_version == 'available' }}
+        run: node ./scripts/upgrade-vulnerable-transitives.js
       - id: auto_836b3b07
         if: \${{ steps.check_version.outputs.new_version == 'available' }}
         env:
@@ -23334,11 +23358,11 @@ jspm_packages/
 !/.github/workflows/auto-close-community-prs.yml
 !/.github/workflows/automerge.yml
 !/.github/workflows/lock.yml
+!/scripts/upgrade-vulnerable-transitives.js
 !/scripts/check-for-upgrades.js
 !/.github/workflows/provider-upgrade.yml
 !/.github/workflows/alert-open-prs.yml
 !/.github/dependabot.yml
-!/scripts/upgrade-vulnerable-transitives.js
 !/.github/CODEOWNERS
 !/scripts/should-release.js
 API.md
