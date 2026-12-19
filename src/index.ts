@@ -62,7 +62,7 @@ const MIN_MAJOR_VERSION = 1;
  */
 const COOLDOWN_DAYS = 4;
 
-/** Severity floor for the `auditDeps` build gate. */
+/** Severity floor for the audit gate on dependency-changing PRs. */
 const AUDIT_LEVEL = "high";
 
 /**
@@ -303,6 +303,30 @@ const githubActionPinnedVersions = {
   "pnpm/action-setup": "fc06bc1257f339d1d5d8b3a19a8cae5388b55320", // v5
 };
 
+/**
+ * Audits dependencies only when the PR changes them, measured from the merge
+ * base so later changes on the base branch don't count. Anything it can't
+ * work out (no PR, base not fetched) runs the audit.
+ *
+ * package.json is left out: provider upgrades rewrite its provider version,
+ * and its dependency specifiers are all in the lockfile's importers. A
+ * specifier change without the lockfile fails the build's mutation check.
+ */
+function auditChangedDependenciesStep(): JobStep {
+  return {
+    name: "Audit dependencies if this PR changes them",
+    env: { BASE_SHA: "${{ github.event.pull_request.base.sha }}" },
+    run: [
+      'if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\',
+      '  && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then',
+      '  echo "No dependency changes since $base; skipping audit"',
+      "else",
+      "  pnpm exec projen audit",
+      "fi",
+    ].join("\n"),
+  };
+}
+
 export class CdktnProviderProject extends cdk.JsiiProject {
   constructor(options: CdktnProviderProjectOptions) {
     const cdktnVersion = options.cdktnVersion ?? options.cdktfVersion;
@@ -523,7 +547,10 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       auditDeps: !isDeprecated,
       auditDepsOptions: {
         level: AUDIT_LEVEL,
-        runOn: "build",
+        // Provider packages ship no runtime deps, so this audits dev tooling
+        // only, and says nothing about a PR that leaves it alone. The build
+        // workflow runs it for PRs that change dependencies; see below.
+        runOn: "manual",
       },
       publishToPypi: packageInfo.python,
       publishToNuget: packageInfo.publishToNuget,
@@ -654,6 +681,11 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     ((this.buildWorkflow as any).preBuildSteps as JobStep[]).push(
       setSafeDirectory
     );
+    if (!isDeprecated) {
+      ((this.buildWorkflow as any).preBuildSteps as JobStep[]).push(
+        auditChangedDependenciesStep()
+      );
+    }
     (this.release as any).defaultBranch.workflow.jobs.release.steps.splice(
       1,
       0,
@@ -790,8 +822,8 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       });
       new Dependabot(this);
 
-      // Transitive advisories never move otherwise, and `auditDeps` fails the
-      // build on them. See the component.
+      // Transitive advisories never move otherwise, and the audit gate fails
+      // the dependency upgrade PR on them. See the component.
       const transitivesScript = new UpgradeVulnerableTransitivesScriptFile(
         this,
         {
