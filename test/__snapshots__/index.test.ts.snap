@@ -3118,6 +3118,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -4979,9 +4989,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
@@ -6895,6 +6902,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -8756,9 +8773,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
@@ -10672,6 +10686,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -12533,9 +12557,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
@@ -14449,6 +14470,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -16311,9 +16342,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
@@ -18227,6 +18255,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -20088,9 +20126,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
@@ -22009,6 +22044,16 @@ jobs:
         run: pnpm i --no-frozen-lockfile
       - name: Set git config safe.directory
         run: git config --global --add safe.directory $(pwd)
+      - name: Audit dependencies if this PR changes them
+        env:
+          BASE_SHA: \${{ github.event.pull_request.base.sha }}
+        run: |-
+          if [ -n "$BASE_SHA" ] && base=$(git merge-base "$BASE_SHA" HEAD) \\
+            && git diff --quiet "$base" HEAD -- pnpm-lock.yaml pnpm-workspace.yaml; then
+            echo "No dependency changes since $base; skipping audit"
+          else
+            pnpm exec projen audit
+          fi
       - name: build
         run: pnpm exec projen build
       - name: Revert package.json version bump
@@ -23883,9 +23928,6 @@ scripts
       "name": "pre-compile",
       "description": "Prepare the project for compilation",
       "steps": [
-        {
-          "spawn": "audit"
-        },
         {
           "spawn": "unconditional-bump"
         }
