@@ -5,6 +5,7 @@
 
 import { FileBase, FileBaseOptions } from "projen";
 import { NodeProject } from "projen/lib/javascript";
+import { STRUCT_REGISTRY_FILE } from "./check-struct-registry";
 
 export interface ShouldReleaseScriptFileOptions extends FileBaseOptions {}
 
@@ -24,6 +25,15 @@ export class ShouldReleaseScriptFile extends FileBase {
  */
 // Note: This script is currently not handling pre-releases
 const execSync = require("child_process").execSync;
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+function digest(text) {
+  return text === undefined
+    ? "absent"
+    : crypto.createHash("sha256").update(text).digest("hex").slice(0, 12);
+}
 
 (async function main() {
   console.log(
@@ -64,6 +74,18 @@ const execSync = require("child_process").execSync;
     const prevPeerDep = prevPackageJson.peerDependencies.cdktn || prevPackageJson.peerDependencies.cdktf;
     const currPeerDep = currPackageJson.peerDependencies.cdktn || currPackageJson.peerDependencies.cdktf;
 
+    // Struct dedup opt-in adds it, opt-out deletes it, a deliberate reset rewrites it.
+    const registryFile = path.join(__dirname, "..", "${STRUCT_REGISTRY_FILE}");
+    let prevRegistry;
+    try {
+      prevRegistry = execSync(\`git show \${latestTag}:${STRUCT_REGISTRY_FILE}\`, {
+        stdio: ["ignore", "pipe", "ignore"],
+      }).toString();
+    } catch {}
+    const currRegistry = fs.existsSync(registryFile)
+      ? fs.readFileSync(registryFile, "utf8")
+      : undefined;
+
     const thingsToDiff = [
       {
         name: "Terraform provider version",
@@ -74,6 +96,11 @@ const execSync = require("child_process").execSync;
         name: "cdktn peer dependency",
         previous: prevPeerDep,
         current: currPeerDep,
+      },
+      {
+        name: "${STRUCT_REGISTRY_FILE}",
+        previous: digest(prevRegistry),
+        current: digest(currRegistry),
       },
     ];
 
@@ -91,7 +118,7 @@ const execSync = require("child_process").execSync;
       );
     } else {
       console.log(
-        "No changes in versions detected, skipping the release via exit code 1"
+        "No relevant changes detected, skipping the release via exit code 1"
       );
       process.exit(1);
     }

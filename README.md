@@ -63,6 +63,12 @@ pnpm install
 
 Commit, push and check for the auto-released version.
 
+### Struct dedup
+
+With `structDedup` set, `fetch` keeps `struct-registry.txt`, and `build` fails unless that file covers `src/` and keeps the provider and every name of the last release's copy. Turning it on or off is a major release; `should-release` releases any change to `struct-registry.txt`.
+
+- **Opting out**: delete `struct-registry.txt` in the same PR. Left behind, it ships in the npm tarball and the opt-out doesn't release.
+
 ### Deprecating old package versions
 
 Deprecating published versions is a manual, maintainer-driven step. The release workflow used to carry an automated `deprecate` job that ran `npm deprecate` after each release of a deprecated provider; it was removed because provider repositories no longer hold an `NPM_TOKEN` (npm publishing uses OIDC trusted publishing, which cannot authorize `npm deprecate`).
