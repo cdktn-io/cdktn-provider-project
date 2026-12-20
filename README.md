@@ -68,6 +68,13 @@ Commit, push and check for the auto-released version.
 With `structDedup` set, `fetch` keeps `struct-registry.txt`, and `build` fails unless that file covers `src/` and keeps the provider and every name of the last release's copy. Turning it on or off is a major release; `should-release` releases any change to `struct-registry.txt`.
 
 - **Opting out**: delete `struct-registry.txt` in the same PR. Left behind, it ships in the npm tarball and the opt-out doesn't release.
+- **Resetting the registry**: only when the old one can't carry over -- the provider's address changed (a namespace move, or an OpenTofu fetch writing `registry.opentofu.org/...` into the header) -- or for a planned re-election of owners on a major. Never to get a dropped name past the check: that is what it catches.
+  1. `gh variable set STRUCT_REGISTRY_RESET --body 1 -R cdktn-io/<repo>`, which skips the comparison with the last release in the PR and release builds. The coverage check still runs.
+  2. Delete `struct-registry.txt`, run `pnpm run fetch`, and open the PR as `feat!:`: reseeding can elect different owners, which moves classes.
+  3. Merge. The registry changed, so it releases, and its tag is the new baseline.
+  4. `gh variable delete STRUCT_REGISTRY_RESET -R cdktn-io/<repo>`. Until then nothing stops a dropped name.
+
+  Locally, `STRUCT_REGISTRY_RESET=1 pnpm run build`.
 
 ### Deprecating old package versions
 

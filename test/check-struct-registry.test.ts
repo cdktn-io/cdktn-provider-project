@@ -62,7 +62,7 @@ const run = (env: NodeJS.ProcessEnv = {}, cwd = dir) =>
   spawnSync(process.execPath, [SCRIPT], {
     cwd,
     encoding: "utf8",
-    env: { ...process.env, ...env },
+    env: { ...process.env, STRUCT_REGISTRY_RESET: undefined, ...env },
   });
 
 beforeEach(() => {
@@ -252,5 +252,38 @@ describe("says when it skips the only-grows check", () => {
     const r = run({}, shallow);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("no release tag found");
+  });
+});
+
+describe("STRUCT_REGISTRY_RESET=1", () => {
+  beforeEach(() => {
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerGone", "ContainerUpload"])
+    );
+    release("v1.0.0");
+  });
+
+  test("allows a new provider and dropped names", () => {
+    write(
+      "struct-registry.txt",
+      registry(
+        ["ContainerDeviceReadBps", "ContainerUpload"],
+        "registry.opentofu.org/kreuzwerker/docker"
+      )
+    );
+    expect(run().status).toBe(1);
+    const r = run({ STRUCT_REGISTRY_RESET: "1" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(
+      "skipping the only-grows check: STRUCT_REGISTRY_RESET=1"
+    );
+  });
+
+  test("still checks that the registry covers src/", () => {
+    write("struct-registry.txt", registry(["ContainerDeviceReadBps"]));
+    const r = run({ STRUCT_REGISTRY_RESET: "1" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/\(ContainerUpload\)/);
   });
 });

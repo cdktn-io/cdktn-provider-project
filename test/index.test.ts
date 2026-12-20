@@ -909,6 +909,25 @@ test("struct dedup checks the registry before every compile", () => {
   expect(on[".npmignore"]).toContain("/struct-registry.txt");
 });
 
+test("struct dedup lets a repo variable reset the registry in CI", () => {
+  const jobEnv = (snapshot: Record<string, any>, workflow: string) =>
+    parseYaml(snapshot[`.github/workflows/${workflow}.yml`]).jobs[workflow].env;
+
+  const off = synthSnapshot(getProject());
+  expect(jobEnv(off, "build")).not.toHaveProperty("STRUCT_REGISTRY_RESET");
+  expect(jobEnv(off, "release")).not.toHaveProperty("STRUCT_REGISTRY_RESET");
+
+  const on = synthSnapshot(
+    getProject({ structDedup: { mode: StructDedupMode.COMPAT } })
+  );
+  for (const workflow of ["build", "release"]) {
+    expect(jobEnv(on, workflow)).toHaveProperty(
+      "STRUCT_REGISTRY_RESET",
+      "${{ vars.STRUCT_REGISTRY_RESET }}"
+    );
+  }
+});
+
 test("rejects an unknown struct dedup mode", () => {
   expect(() =>
     synthSnapshot(getProject({ structDedup: { mode: "compta" as any } }))
