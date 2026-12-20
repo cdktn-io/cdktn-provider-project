@@ -85,10 +85,15 @@ if (unregistered.size) {
   );
 }
 
-const tag = git(["describe", "--tags", "--abbrev=0", "--match", "v*"]);
-const released = tag && git(["show", tag.trim() + ":" + FILE]);
+const tag = git(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"])?.trim();
+let released;
+if (!tag) {
+  console.log("skipping the only-grows check: no release tag found");
+} else {
+  released = git(["show", tag + ":" + FILE]);
+}
 if (released) {
-  const where = tag.trim() + ":" + FILE;
+  const where = tag + ":" + FILE;
   const previous = parse(released, where);
   if (previous.provider !== registry.provider) {
     fail(FILE + " is for " + registry.provider + ", but " + where + " is for " + previous.provider);
@@ -96,13 +101,13 @@ if (released) {
   const dropped = [...previous.names].filter((n) => !registry.names.has(n)).sort();
   if (dropped.length) {
     fail(
-      FILE + " drops " + dropped.length + " names that " + tag.trim() + " registered (" +
+      FILE + " drops " + dropped.length + " names that " + tag + " registered (" +
         sample(dropped) + "). A dropped owner can lose its classes; restore them and regenerate."
     );
   }
 }
 
-console.log(FILE + ": " + registry.names.size + " owners" + (released ? ", none dropped since " + tag.trim() : ""));
+console.log(FILE + ": " + registry.names.size + " owners" + (released ? ", none dropped since " + tag : ""));
 `.trimStart();
   }
 }
