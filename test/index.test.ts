@@ -5,6 +5,7 @@
 
 import { inc, satisfies } from "semver";
 import { parse as parseYaml } from "yaml";
+import { StructDedupMode } from "../src";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
 
@@ -862,4 +863,54 @@ test("the cooldown is moot for deprecated projects, which have no upgrade task",
   expect(JSON.parse(snapshot[".projen/tasks.json"]).tasks).not.toHaveProperty(
     "upgrade"
   );
+});
+
+test("struct dedup reaches every binding regeneration through the fetch task", () => {
+  const tasksOf = (snapshot: Record<string, any>) =>
+    JSON.parse(snapshot[".projen/tasks.json"]);
+
+  const off = tasksOf(synthSnapshot(getProject()));
+  expect(JSON.stringify(off)).not.toContain("CDKTN_STRUCT_DEDUP_MODE");
+
+  const on = tasksOf(
+    synthSnapshot(getProject({ structDedup: { mode: StructDedupMode.COMPAT } }))
+  );
+  expect(on.tasks.fetch.env).toHaveProperty(
+    "CDKTN_STRUCT_DEDUP_MODE",
+    "compat"
+  );
+  expect(on.tasks.fetch.env).toHaveProperty(
+    "CDKTN_STRUCT_DEDUP_REGISTRY",
+    "struct-registry.txt"
+  );
+  // Scoped to fetch: nothing else runs the generator.
+  expect(on.env).not.toHaveProperty("CDKTN_STRUCT_DEDUP_MODE");
+  expect(on.env).not.toHaveProperty("CDKTN_STRUCT_DEDUP_REGISTRY");
+});
+
+test("struct dedup checks the registry before every compile", () => {
+  const off = synthSnapshot(getProject());
+  expect(off).not.toHaveProperty(["scripts/check-struct-registry.js"]);
+  expect(JSON.parse(off[".projen/tasks.json"]).tasks).not.toHaveProperty(
+    "check-struct-registry"
+  );
+
+  const on = synthSnapshot(
+    getProject({ structDedup: { mode: StructDedupMode.COMPAT } })
+  );
+  const tasks = JSON.parse(on[".projen/tasks.json"]).tasks;
+  expect(on).toHaveProperty(["scripts/check-struct-registry.js"]);
+  expect(tasks["check-struct-registry"].steps).toEqual([
+    { exec: "node scripts/check-struct-registry.js" },
+  ]);
+  expect(tasks["pre-compile"].steps).toContainEqual({
+    spawn: "check-struct-registry",
+  });
+  expect(on[".npmignore"]).toContain("/struct-registry.txt");
+});
+
+test("rejects an unknown struct dedup mode", () => {
+  expect(() =>
+    synthSnapshot(getProject({ structDedup: { mode: "compta" as any } }))
+  ).toThrowError(/structDedup.mode must be one of compat/);
 });

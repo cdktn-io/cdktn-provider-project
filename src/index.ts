@@ -44,6 +44,7 @@ import {
 } from "./scripts/split-go-modules";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
 import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
+import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
 
@@ -51,6 +52,7 @@ export {
   GoModuleGrouping,
   GoModuleSplitOptions,
 } from "./scripts/go-module-groups";
+export { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 
 // ensure new projects start with 1.0.0 so that every following breaking change leads to an increased major version
 const MIN_MAJOR_VERSION = 1;
@@ -247,6 +249,21 @@ export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
    * @default - a single Go module
    */
   readonly goModuleSplit?: GoModuleSplitOptions;
+  /**
+   * Generate bindings with struct dedup, by setting `CDKTN_STRUCT_DEDUP_MODE`
+   * on the `fetch` task.
+   *
+   * `fetch` also keeps `struct-registry.txt`, so a struct keeps its
+   * List/OutputReference classes across provider releases, and the build
+   * fails unless that file covers `src/` and keeps every name the last
+   * release had.
+   *
+   * Changes the generated API, so turning it on or off is a major release.
+   * Needs cdktn >= 0.25.3.
+   *
+   * @default - no dedup
+   */
+  readonly structDedup?: StructDedupOptions;
 }
 
 // To deprecate npm, PyPI, Maven and NuGet releases see the README.
@@ -622,6 +639,14 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       `nodeHeapSizeMb must be a positive safe integer (MiB), got ${options.nodeHeapSizeMb}`
     );
 
+    assert(
+      options.structDedup === undefined ||
+        Object.values(StructDedupMode).includes(options.structDedup.mode),
+      `structDedup.mode must be one of ${Object.values(StructDedupMode).join(
+        ", "
+      )}, got ${options.structDedup?.mode}`
+    );
+
     const maxOldSpaceSize = String(
       options.nodeHeapSizeMb ??
         (options.useCustomGithubRunner
@@ -755,6 +780,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       githubNamespace,
       deprecationDate,
       isDeprecated: !!isDeprecated,
+      structDedup: options.structDedup,
     });
     new CustomizedLicense(this, options.creationYear, options.licensee);
     if (goModuleSplit) {

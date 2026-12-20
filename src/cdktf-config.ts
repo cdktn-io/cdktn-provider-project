@@ -8,6 +8,12 @@ import { readFileSync, existsSync } from "fs-extra";
 import { JsonFile, cdk } from "projen";
 import { PackageInfo } from "./package-info";
 import { ReadmeFile } from "./readme";
+import {
+  CHECK_STRUCT_REGISTRY_SCRIPT,
+  CheckStructRegistryScriptFile,
+  STRUCT_REGISTRY_FILE,
+} from "./scripts/check-struct-registry";
+import { StructDedupOptions } from "./struct-dedup";
 
 const CDKTF_JSON_FILE = "cdktf.json";
 
@@ -33,6 +39,7 @@ interface CdktfConfigOptions {
   deprecationDate?: string;
   jsiiVersion?: string;
   typescriptVersion?: string;
+  structDedup?: StructDedupOptions;
 }
 
 export class CdktfConfig {
@@ -66,10 +73,25 @@ export class CdktfConfig {
       exec: `rm -rf ./src && cdktn get && cp -R .gen/providers/${providerName} ./src && cp .gen/versions.json ./src/version.json`,
       env: {
         CHECKPOINT_DISABLE: "1",
+        ...(options.structDedup && {
+          CDKTN_STRUCT_DEDUP_MODE: options.structDedup.mode,
+          CDKTN_STRUCT_DEDUP_REGISTRY: STRUCT_REGISTRY_FILE,
+        }),
       },
     });
     // execute projen after fetch to ensure that updates to version.json are picked up in package.json
     fetchTask.spawn(project.tasks.tryFind("default")!);
+
+    if (options.structDedup) {
+      new CheckStructRegistryScriptFile(project);
+      project.preCompileTask.spawn(
+        project.addTask("check-struct-registry", {
+          description: `Check that ${STRUCT_REGISTRY_FILE} covers src/ and only grows`,
+          exec: `node ${CHECK_STRUCT_REGISTRY_SCRIPT}`,
+        })
+      );
+      project.npmignore?.exclude(`/${STRUCT_REGISTRY_FILE}`);
+    }
 
     project.setScript(
       "commit",
