@@ -4424,12 +4424,13 @@ public readonly structDedup: StructDedupOptions;
 Generate bindings with struct dedup, by setting `CDKTN_STRUCT_DEDUP_MODE` on the `fetch` task.
 
 `fetch` also keeps `struct-registry.txt`, so a struct keeps its
-List/OutputReference classes across provider releases, and the build
-fails unless that file covers `src/` and keeps every name the last
-release had.
+List/OutputReference classes across provider releases, and `build`
+(pre-compile) fails unless that file covers `src/` and keeps every name
+the last release had.
 
-Changes the generated API, so turning it on or off is a major release.
-Needs cdktn >= 0.25.3.
+Changes the generated API, so turning it on or off is a major release,
+and a change to `struct-registry.txt` triggers one. Delete the file when
+turning it off. Needs cdktn >= 0.25.3.
 
 ---
 
@@ -4503,6 +4504,8 @@ For `SERVICES_DIRECTORY`: path of the services directory in the provider source.
 
 ### StructDedupOptions <a name="StructDedupOptions" id="@cdktn/provider-project.StructDedupOptions"></a>
 
+How `fetch` dedups the generated structs.
+
 #### Initializer <a name="Initializer" id="@cdktn/provider-project.StructDedupOptions.Initializer"></a>
 
 ```typescript
@@ -4515,7 +4518,7 @@ const structDedupOptions: StructDedupOptions = { ... }
 
 | **Name** | **Type** | **Description** |
 | --- | --- | --- |
-| <code><a href="#@cdktn/provider-project.StructDedupOptions.property.mode">mode</a></code> | <code><a href="#@cdktn/provider-project.StructDedupMode">StructDedupMode</a></code> | *No description.* |
+| <code><a href="#@cdktn/provider-project.StructDedupOptions.property.mode">mode</a></code> | <code><a href="#@cdktn/provider-project.StructDedupMode">StructDedupMode</a></code> | The `CDKTN_STRUCT_DEDUP_MODE` to generate with. |
 
 ---
 
@@ -4526,6 +4529,8 @@ public readonly mode: StructDedupMode;
 ```
 
 - *Type:* <a href="#@cdktn/provider-project.StructDedupMode">StructDedupMode</a>
+
+The `CDKTN_STRUCT_DEDUP_MODE` to generate with.
 
 ---
 

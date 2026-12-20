@@ -888,7 +888,7 @@ test("struct dedup reaches every binding regeneration through the fetch task", (
   expect(on.env).not.toHaveProperty("CDKTN_STRUCT_DEDUP_REGISTRY");
 });
 
-test("struct dedup checks the registry before every compile", () => {
+test("struct dedup checks the registry in every build", () => {
   const off = synthSnapshot(getProject());
   expect(off).not.toHaveProperty(["scripts/check-struct-registry.js"]);
   expect(JSON.parse(off[".projen/tasks.json"]).tasks).not.toHaveProperty(

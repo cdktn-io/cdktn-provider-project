@@ -114,6 +114,8 @@ export class CdktfConfig {
       "should-release",
       `! git diff --exit-code v$(cat version.json | jq -r '.version') ./src ./package.json`
     );
+    // Legacy: nothing runs prebump (pnpm skips pre-scripts) or build-provider, and
+    // both bypass pre-compile, so neither runs check-struct-registry.
     project.setScript(
       "prebump",
       "pnpm run fetch && pnpm run compile && pnpm run commit && pnpm run should-release"

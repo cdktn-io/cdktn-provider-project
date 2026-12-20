@@ -254,12 +254,13 @@ export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
    * on the `fetch` task.
    *
    * `fetch` also keeps `struct-registry.txt`, so a struct keeps its
-   * List/OutputReference classes across provider releases, and the build
-   * fails unless that file covers `src/` and keeps every name the last
-   * release had.
+   * List/OutputReference classes across provider releases, and `build`
+   * (pre-compile) fails unless that file covers `src/` and keeps every name
+   * the last release had.
    *
-   * Changes the generated API, so turning it on or off is a major release.
-   * Needs cdktn >= 0.25.3.
+   * Changes the generated API, so turning it on or off is a major release,
+   * and a change to `struct-registry.txt` triggers one. Delete the file when
+   * turning it off. Needs cdktn >= 0.25.3.
    *
    * @default - no dedup
    */
