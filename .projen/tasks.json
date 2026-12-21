@@ -331,6 +331,9 @@
     "test": {
       "name": "test",
       "description": "Run tests",
+      "env": {
+        "NODE_OPTIONS": "--experimental-vm-modules"
+      },
       "steps": [
         {
           "execArgs": [
@@ -348,6 +351,9 @@
     "test:watch": {
       "name": "test:watch",
       "description": "Run jest in watch mode",
+      "env": {
+        "NODE_OPTIONS": "--experimental-vm-modules"
+      },
       "steps": [
         {
           "execArgs": [
@@ -385,14 +391,14 @@
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
             "--peer",
             "--no-deprecated",
             "--dep=dev,prod,peer,optional",
-            "--filter=@action-validator/cli,@action-validator/core,@types/fs-extra,@types/glob,@types/jest,eslint-config-prettier,eslint-import-resolver-typescript,eslint-plugin-import,eslint-plugin-prettier,glob,jest,jsii-diff,jsii-pacmak,prettier,projen,ts-jest,ts-node,change-case,fs-extra"
+            "--filter=@action-validator/cli,@action-validator/core,@types/fs-extra,@types/glob,eslint-config-prettier,eslint-import-resolver-typescript,eslint-plugin-import,eslint-plugin-prettier,glob,jsii-diff,jsii-pacmak,prettier,projen,ts-node,change-case,fs-extra"
           ]
         },
         {
@@ -418,8 +424,8 @@
             "eslint-plugin-prettier",
             "eslint",
             "glob",
-            "jest",
             "jest-junit",
+            "jest",
             "jsii-diff",
             "jsii-docgen",
             "jsii-pacmak",

@@ -397,15 +397,13 @@ test("rejects a heap override Node could not parse", () => {
   // exposes `number` to Python/Go/Java/.NET, so non-integers are reachable
   // from those runtimes too, not just from a TypeScript typo.
   for (const bad of [1.5, 0, -1, NaN, Infinity]) {
-    expect(() =>
-      synthSnapshot(getProject({ nodeHeapSizeMb: bad }))
-    ).toThrowError(/nodeHeapSizeMb must be a positive safe integer/);
+    expect(() => synthSnapshot(getProject({ nodeHeapSizeMb: bad }))).toThrow(
+      /nodeHeapSizeMb must be a positive safe integer/
+    );
   }
 
   // Boundary: the smallest legal value must still be accepted.
-  expect(() =>
-    synthSnapshot(getProject({ nodeHeapSizeMb: 1 }))
-  ).not.toThrowError();
+  expect(() => synthSnapshot(getProject({ nodeHeapSizeMb: 1 }))).not.toThrow();
 });
 
 test("jobs forced onto hosted runners never run a heavy jsii-pacmak task", () => {
@@ -540,15 +538,33 @@ test("Go publish passes publib the bare App token", () => {
     synthSnapshot(getProject())[".github/workflows/release.yml"]
   ).jobs as Record<
     string,
-    { steps: { run?: string; env?: Record<string, string> }[] }
+    {
+      steps: {
+        id?: string;
+        run?: string;
+        with?: Record<string, string>;
+        env?: Record<string, string>;
+      }[];
+    }
   >;
 
-  const publish = jobs.release_golang.steps.find((s) =>
-    s.run?.includes("publib-golang")
-  );
-  expect(publish?.env?.GITHUB_TOKEN).toEqual(
+  const steps = jobs.release_golang.steps;
+  const publishIndex = steps.findIndex((s) => s.run?.includes("publib-golang"));
+  expect(steps[publishIndex]?.env?.GITHUB_TOKEN).toEqual(
     "${{ steps.generate_token.outputs.token }}"
   );
+
+  // The reference alone is not enough: projen 0.105 put a credentials check in
+  // front of the token step, and taking setupSteps[0] kept the check and
+  // dropped the token -- GITHUB_TOKEN still pointed at a step that was gone.
+  const tokenIndex = steps.findIndex((s) => s.id === "generate_token");
+  expect(tokenIndex).toBeGreaterThanOrEqual(0);
+  expect(tokenIndex).toBeLessThan(publishIndex);
+  expect(steps[tokenIndex].with).toMatchObject({
+    "client-id": "${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}",
+    repositories: "cdktn-provider-random-go",
+    "permission-contents": "write",
+  });
 });
 
 // NuGet.org expired the long-lived API keys on 2026-11-01, so the job mints a
@@ -814,7 +830,11 @@ test("projen's own range leaves room for the cooldown to resolve", () => {
     .tasks.upgrade.steps.map(
       (step: { execArgs?: string[] }) => step.execArgs ?? []
     )
-    .find((args: string[]) => args.includes("npm-check-updates@20"));
+    // Any ncu major: projen bumps it (0.105 moved @20 -> @22).
+    .find((args: string[]) =>
+      args.some((arg) => arg.startsWith("npm-check-updates@"))
+    );
+  expect(ncuStep).toBeDefined();
   expect(ncuStep.join(" ")).not.toContain("projen");
 });
 
@@ -912,5 +932,5 @@ test("struct dedup checks the registry before every compile", () => {
 test("rejects an unknown struct dedup mode", () => {
   expect(() =>
     synthSnapshot(getProject({ structDedup: { mode: "compta" as any } }))
-  ).toThrowError(/structDedup.mode must be one of compat/);
+  ).toThrow(/structDedup.mode must be one of compat/);
 });
