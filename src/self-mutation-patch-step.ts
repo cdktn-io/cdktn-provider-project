@@ -7,30 +7,40 @@
 import assert = require("assert");
 
 /**
+ * The workflow projen >=0.104.29 generates for self-mutation (projen#5065).
+ * Before that release the job was inline in `build.yml`.
+ */
+export const SELF_MUTATION_WORKFLOW_NAME = "self-mutation";
+
+/**
  * Point projen's generated self-mutation `Apply patch` step at our own script.
  *
- * projen's step runs a bare `git apply`, which has a hard ~1GiB input limit, and
- * swallows any real failure behind `|| echo "Empty patch. Skipping."` -- so a
- * patch that is merely too large is misreported as empty, and the next step (git
- * commit/push) dies confusingly with "nothing to commit". Ours falls back to a
- * chunked apply and fails the job loudly on a genuine error.
+ * projen's step runs a bare `git apply`, which has a hard ~1GiB input limit, so a
+ * large enough patch (a birth commit with tens of thousands of docs files) cannot
+ * be applied at all. Ours falls back to a chunked apply and fails the job loudly
+ * on a genuine error.
  *
  * Everything here is off projen's public API, so each assumption gets an assert.
  * Those asserts are the only thing between a projen layout change and a
  * fleet-wide synth failure -- projen#5065 moved the whole job out of `build.yml`
- * in a *patch* release -- which is why this is a function with its own test
- * rather than a block inside the constructor.
+ * into its own workflow in a *patch* release -- which is why this is a function
+ * with its own test rather than a block inside the constructor.
  *
- * @param workflow projen's build `GithubWorkflow`, typed loosely for that reason.
+ * @param github the project's `GitHub` component, typed loosely for that reason.
  */
 export function replaceApplySelfMutationPatchStep(
-  workflow: any,
+  github: any,
   applyPatchRun: string
 ): void {
+  const workflow = github?.tryFindWorkflow(SELF_MUTATION_WORKFLOW_NAME);
+  assert(
+    workflow,
+    `${SELF_MUTATION_WORKFLOW_NAME} workflow not found, please check if the workaround still works!`
+  );
   const selfMutationJob = workflow.jobs["self-mutation"];
   assert(
     selfMutationJob,
-    "self-mutation job not found in the build workflow, please check if the workaround still works!"
+    `self-mutation job not found in the ${SELF_MUTATION_WORKFLOW_NAME} workflow, please check if the workaround still works!`
   );
   const selfMutationSteps: any[] = selfMutationJob.steps;
   const applyPatchStep = selfMutationSteps.find(

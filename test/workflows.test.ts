@@ -88,10 +88,65 @@ describe("build and packaging agree on a commit", () => {
     }
   });
 
-  test("self-mutation still uses the branch, since it pushes to it", () => {
-    const checkout = workflow.jobs["self-mutation"].steps.find(
-      (s: { uses?: string }) => (s.uses ?? "").includes("actions/checkout")
+  test("self-mutation is no longer a job of the build workflow", () => {
+    expect(workflow.jobs["self-mutation"]).toBeUndefined();
+  });
+});
+
+describe("self-mutation runs in its own workflow", () => {
+  // projen >=0.104.29 (projen#5065) moved the job out of build.yml into a
+  // workflow triggered by the build's completion.
+  const snapshot = synthSnapshot(getProject());
+  const build = parseYaml(snapshot[".github/workflows/build.yml"]);
+  const workflow = parseYaml(snapshot[".github/workflows/self-mutation.yml"]);
+  const job = workflow.jobs["self-mutation"];
+  const steps: { name?: string; uses?: string; run?: string; with?: any }[] =
+    job.steps;
+
+  test("it is triggered by the build workflow, by name", () => {
+    expect(workflow.on.workflow_run.workflows).toEqual([build.name]);
+  });
+
+  test("only a failed build can trigger it, and the build fails on a mutation", () => {
+    // The trigger keys on the build's conclusion, so a mutation that stopped
+    // failing the build would silently never be pushed back.
+    expect(workflow.jobs.check.if).toContain(
+      "github.event.workflow_run.conclusion == 'failure'"
     );
-    expect(checkout.with.ref).toBe("${{ github.event.pull_request.head.ref }}");
+    expect(
+      build.jobs.build.steps.find(
+        (s: { name?: string }) => s.name === "Fail build on mutation"
+      )?.run
+    ).toContain("exit 1");
+  });
+
+  test("forks are not allowed to self-mutate", () => {
+    expect(workflow.jobs.check.if).toContain(
+      "github.event.workflow_run.head_repository.full_name == github.repository"
+    );
+    const checkout = steps.find((s) =>
+      (s.uses ?? "").includes("actions/checkout")
+    )!;
+    expect(checkout.with["allow-unsafe-pr-checkout"]).toBeUndefined();
+  });
+
+  test("it checks out the commit the build ran on and pushes with a lease", () => {
+    const checkout = steps.find((s) =>
+      (s.uses ?? "").includes("actions/checkout")
+    )!;
+    expect(checkout.with.ref).toBe("${{ github.event.workflow_run.head_sha }}");
+    const push = steps.find((s) => s.name === "Push changes")!;
+    expect(push.run).toContain("--force-with-lease");
+  });
+
+  test("the patch is applied by our chunked script, not a bare git apply", () => {
+    const apply = steps.find((s) => s.name === "Apply patch")!;
+    expect(apply.run).toBe(
+      'node ./scripts/apply-self-mutation-patch.js "${{ runner.temp }}/repo.patch"'
+    );
+  });
+
+  test("the script it runs is generated into the repo", () => {
+    expect(snapshot["scripts/apply-self-mutation-patch.js"]).toBeDefined();
   });
 });

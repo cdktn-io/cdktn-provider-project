@@ -61,7 +61,7 @@ const project = new cdk.JsiiProject({
   // actually runs under. One patch wide rather than a caret so a consumer already
   // on a newer patch gets an unmet-peer warning; pnpm only warns, so this guards
   // nothing on its own. src/index.ts has the rationale for the bound itself.
-  peerDeps: ["projen@>=0.104.27 <0.104.28", "constructs@^10.5.0"],
+  peerDeps: ["projen@>=0.104.31 <0.104.32", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
   // shells out to `npm pack`, which follows those symlinks and emits `..`-escaping
@@ -237,7 +237,7 @@ project.postCompileTask.spawn(validateTask);
 // This is for this repository itself, not for the projects
 // using this Projen template
 // Same commit for build and the package-* jobs -- see the equivalent override in
-// src/index.ts. self-mutation stays on head.ref because it pushes to the branch.
+// src/index.ts. self-mutation is its own workflow and pins the build's head_sha.
 (project.buildWorkflow as any)?.workflow?.file?.addOverride(
   "jobs.build.steps.0.with.ref",
   "${{ github.event.pull_request.head.sha }}"
