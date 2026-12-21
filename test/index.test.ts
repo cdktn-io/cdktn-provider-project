@@ -888,7 +888,7 @@ test("struct dedup reaches every binding regeneration through the fetch task", (
   expect(on.env).not.toHaveProperty("CDKTN_STRUCT_DEDUP_REGISTRY");
 });
 
-test("struct dedup checks the registry before every compile", () => {
+test("struct dedup checks the registry in every build", () => {
   const off = synthSnapshot(getProject());
   expect(off).not.toHaveProperty(["scripts/check-struct-registry.js"]);
   expect(JSON.parse(off[".projen/tasks.json"]).tasks).not.toHaveProperty(
@@ -907,6 +907,41 @@ test("struct dedup checks the registry before every compile", () => {
     spawn: "check-struct-registry",
   });
   expect(on[".npmignore"]).toContain("/struct-registry.txt");
+});
+
+test("struct dedup lets a repo variable reset the registry in CI", () => {
+  const jobEnv = (snapshot: Record<string, any>, workflow: string) =>
+    parseYaml(snapshot[`.github/workflows/${workflow}.yml`]).jobs[workflow].env;
+
+  const off = synthSnapshot(getProject());
+  expect(jobEnv(off, "build")).not.toHaveProperty("STRUCT_REGISTRY_RESET");
+  expect(jobEnv(off, "release")).not.toHaveProperty("STRUCT_REGISTRY_RESET");
+
+  const on = synthSnapshot(
+    getProject({ structDedup: { mode: StructDedupMode.COMPAT } })
+  );
+  for (const workflow of ["build", "release"]) {
+    expect(jobEnv(on, workflow)).toHaveProperty(
+      "STRUCT_REGISTRY_RESET",
+      "${{ vars.STRUCT_REGISTRY_RESET }}"
+    );
+  }
+});
+
+test("a struct registry transition can override the bump in both bump tasks", () => {
+  const tasks = JSON.parse(
+    synthSnapshot(getProject())[".projen/tasks.json"]
+  ).tasks;
+  for (const name of ["bump", "unconditional-bump"]) {
+    const steps = tasks[name].steps;
+    const apply = steps.findIndex(
+      (s: any) => s.builtin === "release/apply-version-bump"
+    );
+    expect(steps[apply - 1]).toEqual({
+      exec: "node scripts/struct-registry-bump.js",
+      outputEnv: "BUMP_TYPE",
+    });
+  }
 });
 
 test("rejects an unknown struct dedup mode", () => {

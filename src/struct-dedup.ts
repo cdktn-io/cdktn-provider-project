@@ -14,6 +14,12 @@ export enum StructDedupMode {
   COMPAT = "compat",
 }
 
+/**
+ * How `fetch` dedups the generated structs.
+ */
 export interface StructDedupOptions {
+  /**
+   * The `CDKTN_STRUCT_DEDUP_MODE` to generate with.
+   */
   readonly mode: StructDedupMode;
 }

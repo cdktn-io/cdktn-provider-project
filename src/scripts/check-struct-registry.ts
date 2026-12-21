@@ -8,6 +8,7 @@ import { NodeProject } from "projen/lib/javascript";
 
 export const STRUCT_REGISTRY_FILE = "struct-registry.txt";
 export const CHECK_STRUCT_REGISTRY_SCRIPT = "scripts/check-struct-registry.js";
+export const STRUCT_REGISTRY_RESET_ENV = "STRUCT_REGISTRY_RESET";
 
 export class CheckStructRegistryScriptFile extends FileBase {
   constructor(project: NodeProject, options: FileBaseOptions = {}) {
@@ -23,6 +24,7 @@ export class CheckStructRegistryScriptFile extends FileBase {
 // usage: node ${CHECK_STRUCT_REGISTRY_SCRIPT}
 // Fails unless ${STRUCT_REGISTRY_FILE} registers every struct in src/ that
 // owns classes, and keeps every name the last release registered.
+// ${STRUCT_REGISTRY_RESET_ENV}=1 skips the second part, for a deliberate reset.
 const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
@@ -85,24 +87,34 @@ if (unregistered.size) {
   );
 }
 
-const tag = git(["describe", "--tags", "--abbrev=0", "--match", "v*"]);
-const released = tag && git(["show", tag.trim() + ":" + FILE]);
+const tag = git(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*"])?.trim();
+let released;
+if (process.env.${STRUCT_REGISTRY_RESET_ENV} === "1") {
+  console.log("skipping the only-grows check: ${STRUCT_REGISTRY_RESET_ENV}=1");
+} else if (!tag) {
+  console.log("skipping the only-grows check: no release tag found");
+} else {
+  released = git(["show", tag + ":" + FILE]);
+}
 if (released) {
-  const where = tag.trim() + ":" + FILE;
+  const where = tag + ":" + FILE;
   const previous = parse(released, where);
   if (previous.provider !== registry.provider) {
-    fail(FILE + " is for " + registry.provider + ", but " + where + " is for " + previous.provider);
+    fail(
+      FILE + " is for " + registry.provider + ", but " + where + " is for " + previous.provider +
+        ". For a deliberate reset, see ${STRUCT_REGISTRY_RESET_ENV} in the @cdktn/provider-project README."
+    );
   }
   const dropped = [...previous.names].filter((n) => !registry.names.has(n)).sort();
   if (dropped.length) {
     fail(
-      FILE + " drops " + dropped.length + " names that " + tag.trim() + " registered (" +
+      FILE + " drops " + dropped.length + " names that " + tag + " registered (" +
         sample(dropped) + "). A dropped owner can lose its classes; restore them and regenerate."
     );
   }
 }
 
-console.log(FILE + ": " + registry.names.size + " owners" + (released ? ", none dropped since " + tag.trim() : ""));
+console.log(FILE + ": " + registry.names.size + " owners" + (released ? ", none dropped since " + tag : ""));
 `.trimStart();
   }
 }

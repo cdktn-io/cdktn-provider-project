@@ -7,6 +7,7 @@ import { spawnSync } from "child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "fs";
 import { tmpdir } from "os";
 import { join } from "path";
+import { pathToFileURL } from "url";
 import { StructDedupMode } from "../src";
 import { synthSnapshot } from "./util/synth";
 import { getProject } from "./util/test-project";
@@ -57,8 +58,12 @@ const release = (tag: string) => {
   git("tag", tag);
 };
 
-const run = () =>
-  spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8" });
+const run = (env: NodeJS.ProcessEnv = {}, cwd = dir) =>
+  spawnSync(process.execPath, [SCRIPT], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, STRUCT_REGISTRY_RESET: undefined, ...env },
+  });
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "struct-registry-"));
@@ -175,4 +180,110 @@ test("passes on the first release with a registry", () => {
     registry(["ContainerDeviceReadBps", "ContainerUpload"])
   );
   expect(run().status).toBe(0);
+});
+
+test("checks owners in every src/ subdirectory", () => {
+  write("src/image/index.ts", source(["ImageBuild"]));
+  write("src/data-docker-network/index.ts", source(["DataDockerNetworkIpam"]));
+  write(
+    "struct-registry.txt",
+    registry(["ContainerDeviceReadBps", "ContainerUpload", "ImageBuild"])
+  );
+  const r = run();
+  expect(r.status).toBe(1);
+  expect(r.stderr).toMatch(/1 structs own classes.*\(DataDockerNetworkIpam\)/);
+
+  write(
+    "struct-registry.txt",
+    registry([
+      "ContainerDeviceReadBps",
+      "ContainerUpload",
+      "DataDockerNetworkIpam",
+      "ImageBuild",
+    ])
+  );
+  expect(run().stdout).toContain("4 owners");
+});
+
+describe("says when it skips the only-grows check", () => {
+  test("with no tag", () => {
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerUpload"])
+    );
+    const r = run();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(
+      "skipping the only-grows check: no release tag found"
+    );
+  });
+
+  test("with only a non-release v* tag", () => {
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerGone", "ContainerUpload"])
+    );
+    release("vnext");
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerUpload"])
+    );
+    const r = run();
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("no release tag found");
+  });
+
+  test("in a shallow clone that misses the release", () => {
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerGone", "ContainerUpload"])
+    );
+    release("v1.0.0");
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerUpload"])
+    );
+    git("add", "-A");
+    git("commit", "-qm", "drop ContainerGone");
+    expect(run().status).toBe(1);
+
+    const shallow = join(dir, "shallow");
+    git("clone", "-q", "--depth", "1", pathToFileURL(dir).href, shallow);
+    const r = run({}, shallow);
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain("no release tag found");
+  });
+});
+
+describe("STRUCT_REGISTRY_RESET=1", () => {
+  beforeEach(() => {
+    write(
+      "struct-registry.txt",
+      registry(["ContainerDeviceReadBps", "ContainerGone", "ContainerUpload"])
+    );
+    release("v1.0.0");
+  });
+
+  test("allows a new provider and dropped names", () => {
+    write(
+      "struct-registry.txt",
+      registry(
+        ["ContainerDeviceReadBps", "ContainerUpload"],
+        "registry.opentofu.org/kreuzwerker/docker"
+      )
+    );
+    expect(run().status).toBe(1);
+    const r = run({ STRUCT_REGISTRY_RESET: "1" });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain(
+      "skipping the only-grows check: STRUCT_REGISTRY_RESET=1"
+    );
+  });
+
+  test("still checks that the registry covers src/", () => {
+    write("struct-registry.txt", registry(["ContainerDeviceReadBps"]));
+    const r = run({ STRUCT_REGISTRY_RESET: "1" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/\(ContainerUpload\)/);
+  });
 });
