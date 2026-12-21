@@ -4428,9 +4428,9 @@ List/OutputReference classes across provider releases, and `build`
 (pre-compile) fails unless that file covers `src/` and keeps every name
 the last release had.
 
-Changes the generated API, so turning it on or off is a major release,
-and a change to `struct-registry.txt` triggers one. Delete the file when
-turning it off. Needs cdktn >= 0.25.3.
+Changes the generated API, so turning it on or off releases a major,
+whatever the commit type, as does a registry reset. Delete
+`struct-registry.txt` when turning it off. Needs cdktn >= 0.25.3.
 
 ---
 

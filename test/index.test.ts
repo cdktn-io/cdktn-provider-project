@@ -928,6 +928,22 @@ test("struct dedup lets a repo variable reset the registry in CI", () => {
   }
 });
 
+test("a struct registry transition can override the bump in both bump tasks", () => {
+  const tasks = JSON.parse(
+    synthSnapshot(getProject())[".projen/tasks.json"]
+  ).tasks;
+  for (const name of ["bump", "unconditional-bump"]) {
+    const steps = tasks[name].steps;
+    const apply = steps.findIndex(
+      (s: any) => s.builtin === "release/apply-version-bump"
+    );
+    expect(steps[apply - 1]).toEqual({
+      exec: "node scripts/struct-registry-bump.js",
+      outputEnv: "BUMP_TYPE",
+    });
+  }
+});
+
 test("rejects an unknown struct dedup mode", () => {
   expect(() =>
     synthSnapshot(getProject({ structDedup: { mode: "compta" as any } }))
