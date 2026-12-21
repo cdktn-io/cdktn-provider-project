@@ -91,6 +91,11 @@ const project = new cdk.JsiiProject({
   releaseToNpm: true,
   npmTrustedPublishing: true,
   minNodeVersion: "22.13.0",
+  // CI runs current LTS, decoupled from the engines floor above (the same split
+  // the provider repos use). jest 30 can only load projen's ESM-only dax via
+  // require(esm) on Node >= 24.9 -- on 22.x it fails with "Must use import to
+  // load ES Module" even with --experimental-vm-modules.
+  workflowNodeVersion: "24.18.0",
   // Fails the build on any high/critical advisory. Combined with auto-merge requiring
   // green CI, a compromised upgrade PR cannot merge itself.
   auditDeps: true,

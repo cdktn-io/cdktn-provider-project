@@ -28,7 +28,7 @@ jobs:
         id: setup_node_js
         uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e
         with:
-          node-version: 22.13.0
+          node-version: 24.18.0
           package-manager-cache: false
       - name: Install dependencies
         id: install_dependencies
