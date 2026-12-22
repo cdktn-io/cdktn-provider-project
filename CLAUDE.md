@@ -96,8 +96,10 @@ Determines if a release is needed by comparing `version.json` against the last g
 2. A separate `self-mutation.yml` workflow, triggered by `workflow_run` on build
    completion, checks out the build's `head_sha`, applies the patch with
    `scripts/apply-self-mutation-patch.js` (chunked, so it gets past `git apply`'s
-   ~1GiB limit; swapped in by `src/self-mutation-patch-step.ts`), and pushes with
-   `--force-with-lease`
+   ~1GiB limit) and pushes with `--force-with-lease`. It has secrets and handles an
+   unreviewed commit, so nothing from the PR may run in it: the script is fetched
+   from the default branch, and the App token is minted last and only given to the
+   push. `src/self-mutation-patch-step.ts` reworks projen's job to guarantee this
 3. The push triggers a fresh build; only `build` and `package-*` are required checks
 - `workflow_run` workflows run from the **default branch**, so a PR cannot
   self-mutate until `self-mutation.yml` is on that repo's `main`

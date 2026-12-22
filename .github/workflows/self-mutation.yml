@@ -27,6 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      contents: read
     if: needs.check.outputs.has_patch == 'true'
     steps:
       - name: Download patch
@@ -34,36 +35,39 @@ jobs:
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: repo.patch
-          path: ${{ runner.temp }}
+          path: ${{ runner.temp }}/self-mutation-patch
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
+      - name: Checkout
+        id: checkout
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          repository: ${{ github.event.workflow_run.head_repository.full_name }}
+          persist-credentials: false
+      - name: Apply patch
+        id: apply_patch
+        run: git apply "${{ runner.temp }}/self-mutation-patch/repo.patch"
+      - name: Set git identity
+        id: set_git_identity
+        run: |-
+          git config user.name "team-cdk-terrain"
+          git config user.email "github-team-cdk-terrain@cdktn.io"
       - name: Generate token
         id: generate_token
         uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
         with:
           app-id: ${{ secrets.PROJEN_APP_ID }}
           private-key: ${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          token: ${{ steps.generate_token.outputs.token }}
-          ref: ${{ github.event.workflow_run.head_sha }}
-          repository: ${{ github.event.workflow_run.head_repository.full_name }}
-      - name: Apply patch
-        id: apply_patch
-        run: git apply ${{ runner.temp }}/repo.patch
-      - name: Set git identity
-        id: set_git_identity
-        run: |-
-          git config user.name "team-cdk-terrain"
-          git config user.email "github-team-cdk-terrain@cdktn.io"
+          permission-contents: write
+          permission-workflows: write
       - name: Push changes
         id: push_changes
         env:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ steps.generate_token.outputs.token }}
         run: |-
           git add .
           git commit -s -m "chore: self mutation"
-          git push --force-with-lease="refs/heads/$HEAD_BRANCH:$HEAD_SHA" origin "HEAD:refs/heads/$HEAD_BRANCH"
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' push --force-with-lease="refs/heads/$HEAD_BRANCH:$HEAD_SHA" origin "HEAD:refs/heads/$HEAD_BRANCH"

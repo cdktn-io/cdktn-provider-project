@@ -139,14 +139,55 @@ describe("self-mutation runs in its own workflow", () => {
     expect(push.run).toContain("--force-with-lease");
   });
 
-  test("the patch is applied by our chunked script, not a bare git apply", () => {
-    const apply = steps.find((s) => s.name === "Apply patch")!;
-    expect(apply.run).toBe(
-      'node ./scripts/apply-self-mutation-patch.js "${{ runner.temp }}/repo.patch"'
+  // The job has secrets and handles a commit nobody reviewed, so the checkout and
+  // the patch must stay data.
+  test("the apply script comes from the default branch, never from the PR", () => {
+    const names = steps.map((s) => s.name);
+    const fetch = steps.find((s) => s.name === "Fetch trusted patch script")!;
+    expect(fetch.run).toContain(
+      "contents/scripts/apply-self-mutation-patch.js?ref=$GITHUB_WORKFLOW_SHA"
     );
+    // After the download, so the artifact cannot replace what was fetched.
+    expect(names.indexOf("Fetch trusted patch script")).toBeGreaterThan(
+      names.indexOf("Download patch")
+    );
+    expect(steps.find((s) => s.name === "Apply patch")!.run).toBe(
+      'node "${{ runner.temp }}/self-mutation-trusted/apply-patch.js" "${{ runner.temp }}/self-mutation-patch/repo.patch"'
+    );
+    expect(snapshot["scripts/apply-self-mutation-patch.js"]).toBeDefined();
+    for (const step of steps) {
+      expect(step.run ?? "").not.toMatch(/\.\/|npx|pnpm/);
+    }
   });
 
-  test("the script it runs is generated into the repo", () => {
-    expect(snapshot["scripts/apply-self-mutation-patch.js"]).toBeDefined();
+  test("the PR-controlled artifact unpacks away from the trusted script", () => {
+    const download = steps.find((s) => s.name === "Download patch")!;
+    expect(download.with.path).toBe("${{ runner.temp }}/self-mutation-patch");
+  });
+
+  test("the App token is minted last, scoped, and only given to the push", () => {
+    expect(steps.slice(-2).map((s) => s.name)).toEqual([
+      "Generate token",
+      "Push changes",
+    ]);
+    const mint = steps[steps.length - 2];
+    expect(
+      Object.entries(mint.with).filter(([k]) => k.startsWith("permission-"))
+    ).toEqual([
+      ["permission-contents", "write"],
+      ["permission-workflows", "write"],
+    ]);
+    expect(
+      steps
+        .filter((s) => JSON.stringify(s).includes("generate_token.outputs"))
+        .map((s) => s.name)
+    ).toEqual(["Push changes"]);
+    expect(job.permissions).toEqual({ actions: "read", contents: "read" });
+  });
+
+  test("the checkout leaves no credential behind", () => {
+    const checkout = steps.find((s) => s.name === "Checkout")!;
+    expect(checkout.with["persist-credentials"]).toBe(false);
+    expect(checkout.with.token).toBeUndefined();
   });
 });

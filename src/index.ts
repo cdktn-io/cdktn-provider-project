@@ -43,7 +43,7 @@ import {
   SplitGoModulesScriptFile,
 } from "./scripts/split-go-modules";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
-import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
+import { hardenSelfMutationWorkflow } from "./self-mutation-patch-step";
 import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
@@ -110,7 +110,7 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = ["@cdktn/*", "cdktn", "cdktn-cli"];
  * minor's `.0` always leaves matured versions in range and relaxes nothing -- the
  * cooldown still decides which one lands.
  *
- * Ceiling one patch up: this class rewrites a step inside projen's private
+ * Ceiling one patch up: this class rewrites the steps of projen's private
  * self-mutation job, so a repo resolving a projen we never compiled against runs
  * our code against a shape we never saw. Both looser bounds were corrected the hard
  * way -- `<major+1>` admitted 0.105, which dropped an API this file uses (32 of 33
@@ -1007,7 +1007,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     // Pin build to the same immutable commit.
     //
     // self-mutation is unaffected: since projen 0.104.29 it is its own workflow
-    // (see replaceApplySelfMutationPatchStep below), which checks out the build
+    // (see hardenSelfMutationWorkflow below), which checks out the build
     // run's head_sha and pushes with --force-with-lease, so a branch that moved
     // since the build rejects the push instead of mixing commits.
     (this.buildWorkflow as any).workflow.file.addOverride(
@@ -1021,10 +1021,9 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     });
 
     const applyPatchScript = new ApplySelfMutationPatchScriptFile(this, {});
-    replaceApplySelfMutationPatchStep(
-      this.github,
-      `node ./${applyPatchScript.path} "\${{ runner.temp }}/repo.patch"`
-    );
+    hardenSelfMutationWorkflow(this.github, {
+      applyPatchScript: applyPatchScript.path,
+    });
 
     new CopyrightHeaders(this);
     if (!isDeprecated) {

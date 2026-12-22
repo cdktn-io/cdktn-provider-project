@@ -16,6 +16,7 @@ import { Automerge } from "./src/automerge";
 import { CustomizedLicense } from "./src/customized-license";
 import { LockIssues } from "./src/lock-issues";
 import { UpgradeVulnerableTransitivesScriptFile } from "./src/scripts/upgrade-vulnerable-transitives";
+import { hardenSelfMutationWorkflow } from "./src/self-mutation-patch-step";
 import { UpgradeFailureIssue } from "./src/upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./src/util/random-cron";
 
@@ -251,6 +252,10 @@ project.buildWorkflow?.addPostBuildSteps(
   },
   { name: "Add headers using Copywrite tool", run: "copywrite headers" }
 );
+
+// Keep PR content and the App token apart in the self-mutation workflow. No apply
+// script: this repo's patches are nowhere near git's input limit.
+hardenSelfMutationWorkflow(project.github);
 
 // Use pinned versions of github actions
 Object.entries(githubActionPinnedVersions).forEach(([name, sha]) => {
