@@ -5,7 +5,6 @@ import { Component, TextFile, cdk, github, JsonPatch } from "projen";
 import { JobStep } from "projen/lib/github/workflows-model";
 import {
   NodePackageManager,
-  PnpmWorkspaceYamlSchemaNodeLinker,
   UpgradeDependenciesSchedule,
 } from "projen/lib/javascript";
 import { AlertOpenPrs } from "./alert-open-prs";
@@ -46,6 +45,7 @@ import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulner
 import { hardenSelfMutationWorkflow } from "./self-mutation-patch-step";
 import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
+import { hardenUpgradePrJob, upgradePrCredentials } from "./upgrade-pr-job";
 import { generateRandomCron, Schedule } from "./util/random-cron";
 
 export {
@@ -315,7 +315,7 @@ const githubActionPinnedVersions = {
   "NuGet/login": "8d196754b4036150537f80ac539e15c2f1028841", // v1.2.0
   "peter-evans/create-pull-request": "5f6978faf089d4d20b00c7766989d076bb2fc7f1", // v8.1.1
   "slackapi/slack-github-action": "45a88b9581bfab2566dc881e2cd66d334e621e2c", // v3.0.3
-  "actions/create-github-app-token": "29824e69f54612133e76f7eaac726eef6c875baf", // v2.2.1
+  "actions/create-github-app-token": "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc", // v3.4.0 -- projen >=0.105 passes `client-id`, which v2 lacks
   // projen emits this unpinned as `pnpm/action-setup@v5` once packageManager is pnpm
   "pnpm/action-setup": "fc06bc1257f339d1d5d8b3a19a8cae5388b55320", // v5
 };
@@ -517,7 +517,9 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       // It must be in pnpm-workspace.yaml, not .npmrc, or pnpm 11 ignores it.
       pnpmOptions: {
         workspaceYamlOptions: {
-          nodeLinker: PnpmWorkspaceYamlSchemaNodeLinker.HOISTED,
+          // projen 0.105 dropped the PnpmWorkspaceYamlSchemaNodeLinker enum; the
+          // field is typed `any` and scalar values remain supported.
+          nodeLinker: "hoisted",
           auditConfig: {
             // GHSA-vfj7-8cjw-p6xm (braces stack exhaustion) has no patched version
             // at all -- affected is "<=3.0.3" and 3.0.3 is the newest release. Reached
@@ -535,6 +537,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
         workflowOptions: {
           labels: ["automerge", "auto-approve", "dependencies"],
           schedule: UpgradeDependenciesSchedule.WEEKLY,
+          projenCredentials: upgradePrCredentials(),
         },
       },
       auditDeps: !isDeprecated,
@@ -1021,6 +1024,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     });
 
     const applyPatchScript = new ApplySelfMutationPatchScriptFile(this, {});
+    hardenUpgradePrJob(this);
     hardenSelfMutationWorkflow(this.github, {
       applyPatchScript: applyPatchScript.path,
     });
@@ -1295,17 +1299,26 @@ class GoPublishJobPatch extends Component {
 
     if (!this.appTokenRepository) return;
 
+    // Secret names left to projen's defaults on purpose: since 0.105 naming
+    // either ID secret opts out of the PROJEN_APP_CLIENT_ID || PROJEN_APP_ID
+    // pairing the rest of the fleet's workflows get.
     const goPublishToken = github.GithubCredentials.fromApp({
-      appIdSecret: "PROJEN_APP_ID",
-      privateKeySecret: "PROJEN_APP_PRIVATE_KEY",
       owner: "${{ github.repository_owner }}",
       repositories: [this.appTokenRepository],
       permissions: { contents: github.workflows.AppPermission.WRITE },
     });
+    // Since 0.105 the token step is no longer the only (or first) setup step: a
+    // "Check GitHub App credentials" step precedes it. Taking setupSteps[0]
+    // silently published Go without a token, so splice them all and prove the
+    // token step is among them.
+    assert(
+      goPublishToken.setupSteps.some((s) => s.id === "generate_token"),
+      "GithubCredentials.fromApp() no longer emits a generate_token step, please check if the Go publish token workaround still works!"
+    );
 
     // Mutate the steps directly rather than JsonPatch-ing the rendered file, so
     // the token-minting step stays anchored to the publish step it feeds.
-    steps.splice(index, 0, goPublishToken.setupSteps[0]);
+    steps.splice(index, 0, ...goPublishToken.setupSteps);
     // Pass the bare token. publib >= 0.3.9 renders it as
     // `https://x-access-token:${GITHUB_TOKEN}@github.com/...` itself; the job
     // runs `publib@latest`, so prefixing it here as well (needed while publib

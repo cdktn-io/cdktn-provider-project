@@ -191,3 +191,67 @@ describe("self-mutation runs in its own workflow", () => {
     expect(checkout.with.token).toBeUndefined();
   });
 });
+
+// This repo's own copy is committed rather than synthesized here, and drifts only
+// if someone skips `npx projen`, which the build catches as a mutation.
+describe.each([
+  [
+    "a provider repo",
+    () => synthSnapshot(getProject())[".github/workflows/upgrade-main.yml"],
+  ],
+  [
+    "this repo",
+    () =>
+      readFileSync(
+        join(__dirname, "..", ".github", "workflows", "upgrade-main.yml"),
+        "utf-8"
+      ),
+  ],
+])("the upgrade PR job of %s", (_name, read) => {
+  const job = parseYaml(read()).jobs.pr;
+  const steps: { name?: string; uses?: string; with?: any }[] = job.steps;
+
+  test("mints a token that can do no more than open the PR", () => {
+    // Unscoped, it carries everything the App installation has, which includes
+    // administration and secrets.
+    const mint = steps.find((s) => s.name === "Generate token")!;
+    expect(
+      Object.entries(mint.with).filter(([k]) => k.startsWith("permission-"))
+    ).toEqual([
+      ["permission-contents", "write"],
+      ["permission-pull-requests", "write"],
+      ["permission-workflows", "write"],
+    ]);
+    // Either input would widen it beyond the current repository.
+    expect(mint.with.owner).toBeUndefined();
+    expect(mint.with.repositories).toBeUndefined();
+  });
+
+  test("leaves no credential in the checkout the patch is applied to", () => {
+    const checkouts = steps.filter((s) =>
+      (s.uses ?? "").startsWith("actions/checkout@")
+    );
+    expect(checkouts).toHaveLength(1);
+    expect(checkouts[0].with["persist-credentials"]).toBe(false);
+  });
+
+  test("hands the token to create-pull-request, and to nothing else", () => {
+    // It sets up its own git auth from this input, which is why the checkout
+    // does not have to persist anything.
+    const users = steps.filter((s) =>
+      JSON.stringify(s).includes("generate_token.outputs")
+    );
+    expect(users.map((s) => s.name)).toEqual(["Create Pull Request"]);
+    expect(users[0].uses).toMatch(/^peter-evans\/create-pull-request@/);
+    expect(users[0].with.token).toBe(
+      "${{ steps.generate_token.outputs.token }}"
+    );
+  });
+});
+
+test("a deprecated provider has no upgrade workflow to harden", () => {
+  const snapshot = synthSnapshot(
+    getProject({ isDeprecated: true, deprecationDate: "December 11, 2023" })
+  );
+  expect(snapshot[".github/workflows/upgrade-main.yml"]).toBeUndefined();
+});

@@ -7,7 +7,6 @@ import { cdk, github, JsonPatch } from "projen";
 import {
   NodePackageManager,
   UpgradeDependenciesSchedule,
-  PnpmWorkspaceYamlSchemaNodeLinker,
 } from "projen/lib/javascript";
 import { UpgradeJSIIAndTypeScript } from "./projenrc/upgrade-jsii-typescript";
 import { UpgradeNode } from "./projenrc/upgrade-node";
@@ -18,6 +17,7 @@ import { LockIssues } from "./src/lock-issues";
 import { UpgradeVulnerableTransitivesScriptFile } from "./src/scripts/upgrade-vulnerable-transitives";
 import { hardenSelfMutationWorkflow } from "./src/self-mutation-patch-step";
 import { UpgradeFailureIssue } from "./src/upgrade-failure-issue";
+import { hardenUpgradePrJob, upgradePrCredentials } from "./src/upgrade-pr-job";
 import { generateRandomCron, Schedule } from "./src/util/random-cron";
 
 // Remember that this is the list used by this repo (cdktn-provider-project) ONLY.
@@ -35,7 +35,7 @@ const githubActionPinnedVersions = {
   "dessant/lock-threads": "7266a7ce5c1df01b1c6db85bf8cd86c737dadbe7", // v6.0.0
   "hashicorp/setup-copywrite": "32638da2d4e81d56a0764aa1547882fc4d209636", // v1.1.3
   "peter-evans/create-pull-request": "5f6978faf089d4d20b00c7766989d076bb2fc7f1", // v8.1.1
-  "actions/create-github-app-token": "29824e69f54612133e76f7eaac726eef6c875baf", // v2.2.1
+  "actions/create-github-app-token": "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc", // v3.4.0 -- projen >=0.105 passes `client-id`, which v2 lacks
   // projen emits this unpinned as `pnpm/action-setup@v5` once packageManager is pnpm
   "pnpm/action-setup": "fc06bc1257f339d1d5d8b3a19a8cae5388b55320", // v5
 };
@@ -62,7 +62,7 @@ const project = new cdk.JsiiProject({
   // actually runs under. One patch wide rather than a caret so a consumer already
   // on a newer patch gets an unmet-peer warning; pnpm only warns, so this guards
   // nothing on its own. src/index.ts has the rationale for the bound itself.
-  peerDeps: ["projen@>=0.104.31 <0.104.32", "constructs@^10.5.0"],
+  peerDeps: ["projen@>=0.105.40 <0.105.41", "constructs@^10.5.0"],
   packageManager: NodePackageManager.PNPM,
   // pnpm's default isolated linker symlinks deps into node_modules/.pnpm/. jsii-pacmak
   // shells out to `npm pack`, which follows those symlinks and emits `..`-escaping
@@ -73,7 +73,9 @@ const project = new cdk.JsiiProject({
   // .npmrc and silently ignores node-linker there.
   pnpmOptions: {
     workspaceYamlOptions: {
-      nodeLinker: PnpmWorkspaceYamlSchemaNodeLinker.HOISTED,
+      // projen 0.105 dropped the PnpmWorkspaceYamlSchemaNodeLinker enum; the field
+      // is typed `any` and scalar values remain supported.
+      nodeLinker: "hoisted",
       auditConfig: {
         // GHSA-vfj7-8cjw-p6xm (braces stack exhaustion) has no patched version at
         // all -- affected is "<=3.0.3" and 3.0.3 is the newest release. Reached via
@@ -89,7 +91,12 @@ const project = new cdk.JsiiProject({
   defaultReleaseBranch: "main",
   releaseToNpm: true,
   npmTrustedPublishing: true,
-  minNodeVersion: "22.11.0",
+  minNodeVersion: "22.13.0",
+  // CI runs current LTS, decoupled from the engines floor above (the same split
+  // the provider repos use). jest 30 can only load projen's ESM-only dax via
+  // require(esm) on Node >= 24.9 -- on 22.x it fails with "Must use import to
+  // load ES Module" even with --experimental-vm-modules.
+  workflowNodeVersion: "24.18.0",
   // Fails the build on any high/critical advisory. Combined with auto-merge requiring
   // green CI, a compromised upgrade PR cannot merge itself.
   auditDeps: true,
@@ -98,6 +105,11 @@ const project = new cdk.JsiiProject({
     runOn: "build",
   },
   prettier: true,
+  // projen >=0.105 bundles ESM-only dax 0.50 (no CJS entry), reached from
+  // projen/lib/tasks.js, so every suite that imports projen loads it. jest 29
+  // cannot load it at all, and jest 30 only with --experimental-vm-modules (set
+  // on the test tasks below) -- the same pairing projen tests itself with.
+  jestOptions: { jestVersion: "^30" },
   stale: false, // disabling for now but keeping the options below so we can turn it back on if desired
   staleOptions: {
     issues: {
@@ -131,6 +143,7 @@ const project = new cdk.JsiiProject({
     workflowOptions: {
       labels: ["automerge", "auto-approve", "dependencies"],
       schedule: UpgradeDependenciesSchedule.WEEKLY,
+      projenCredentials: upgradePrCredentials(),
     },
   },
   workflowGitIdentity: {
@@ -227,6 +240,11 @@ project.addFields({
   },
 });
 
+// See jestOptions above: lets jest 30 load projen's ESM-only dax.
+for (const name of ["test", "test:watch"]) {
+  project.tasks.tryFind(name)?.env("NODE_OPTIONS", "--experimental-vm-modules");
+}
+
 const validateTask = project.addTask("validate-workflows", {
   exec: `find ./.github/workflows -type f -name "*.yml" -print0 | xargs -0 -n 1 npx action-validator`,
 });
@@ -256,6 +274,7 @@ project.buildWorkflow?.addPostBuildSteps(
 // Keep PR content and the App token apart in the self-mutation workflow. No apply
 // script: this repo's patches are nowhere near git's input limit.
 hardenSelfMutationWorkflow(project.github);
+hardenUpgradePrJob(project);
 
 // Use pinned versions of github actions
 Object.entries(githubActionPinnedVersions).forEach(([name, sha]) => {

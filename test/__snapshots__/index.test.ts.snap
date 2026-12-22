@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`has a custom workflow and README if the project is deprecated 1`] = `
 {
@@ -104,7 +104,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -219,7 +219,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -1235,11 +1235,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -1453,7 +1459,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -2445,7 +2451,7 @@ You can also visit a hosted version of the documentation on [constructs.dev](htt
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "typescript": "~5.2.0"
   },
   "peerDependencies": {
@@ -3005,7 +3011,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -3120,7 +3126,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -3555,7 +3561,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -4176,11 +4182,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-random-go
@@ -4275,11 +4286,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -4383,19 +4400,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -4632,7 +4660,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -5198,7 +5226,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -5792,7 +5820,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -6825,7 +6853,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -6940,7 +6968,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -7375,7 +7403,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -7996,11 +8024,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-random-go
@@ -8095,11 +8128,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -8203,19 +8242,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -8452,7 +8502,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -9018,7 +9068,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -9612,7 +9662,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -10645,7 +10695,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -10760,7 +10810,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -11195,7 +11245,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -11816,11 +11866,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-random-go
@@ -11915,11 +11970,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -12023,19 +12084,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -12272,7 +12344,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -12838,7 +12910,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -13432,7 +13504,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -14465,7 +14537,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -14580,7 +14652,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -15015,7 +15087,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -15637,11 +15709,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-random-go
@@ -15736,11 +15813,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -15844,19 +15927,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -16093,7 +16187,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -16659,7 +16753,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -17253,7 +17347,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -18286,7 +18380,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -18401,7 +18495,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -18836,7 +18930,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -19457,11 +19551,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-random-go
@@ -19556,11 +19655,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -19664,19 +19769,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -19913,7 +20029,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -20479,7 +20595,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -21073,7 +21189,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.2.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.2.0"
   },
@@ -22106,7 +22222,7 @@ jobs:
     steps:
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -22221,7 +22337,7 @@ jobs:
           repository: \${{ env.GIT_REPO }}
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -22662,7 +22778,7 @@ jobs:
           echo "type=$SEMANTIC_TYPE" >> $GITHUB_OUTPUT
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
           app-id: \${{ env.PROJEN_APP_ID }}
           private-key: \${{ env.PROJEN_APP_PRIVATE_KEY }}
@@ -23289,11 +23405,16 @@ jobs:
       - name: Collect go Artifact
         id: collect_go_artifact
         run: mv .repo/dist dist
+      - name: Check GitHub App credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           owner: \${{ github.repository_owner }}
           repositories: cdktn-provider-acme-go
@@ -23388,11 +23509,17 @@ jobs:
         run: |-
           git config user.name "team-cdk-terrain"
           git config user.email "github-team-cdk-terrain@cdktn.io"
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-workflows: write
@@ -23502,19 +23629,30 @@ jobs:
       contents: read
     if: \${{ needs.upgrade.outputs.patch_created }}
     steps:
+      - name: Check GitHub App credentials
+        id: check_github_app_credentials
+        env:
+          HAS_CLIENT_ID: \${{ secrets.PROJEN_APP_CLIENT_ID != '' }}
+        run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
+        shell: bash
+      - name: Set git config safe.directory
+        id: set_git_config_safe_directory
+        run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
-        uses: actions/create-github-app-token@29824e69f54612133e76f7eaac726eef6c875baf
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
         with:
-          app-id: \${{ secrets.PROJEN_APP_ID }}
+          client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
-      - name: Set git config safe.directory
-        run: git config --global --add safe.directory $(pwd)
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -23751,7 +23889,7 @@ scripts
     },
     {
       "name": "projen",
-      "version": ">=0.104.0 <0.104.32",
+      "version": ">=0.105.0 <0.105.41",
       "type": "build"
     },
     {
@@ -24317,7 +24455,7 @@ scripts
           "execArgs": [
             "pnpm",
             "dlx",
-            "npm-check-updates@20",
+            "npm-check-updates@22",
             "--upgrade",
             "--target=minor",
             "--cooldown=4",
@@ -24911,7 +25049,7 @@ The repository is managed by [CDKTN Repository Manager](https://github.com/cdktn
     "jsii-docgen": "^10.2.3",
     "jsii-pacmak": "*",
     "jsii-rosetta": "~5.3.0",
-    "projen": ">=0.104.0 <0.104.32",
+    "projen": ">=0.105.0 <0.105.41",
     "semver": "^7.5.3",
     "typescript": "~5.3.0"
   },

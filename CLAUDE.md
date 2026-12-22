@@ -162,6 +162,11 @@ Tests use snapshot testing via `synthSnapshot()` helper:
 - Captures all generated files
 - Compares against committed snapshots
 - Update snapshots: `pnpm test -u`
+- jest 30 runs with `NODE_OPTIONS=--experimental-vm-modules` (set on the projen
+  `test` task): projen >=0.105 bundles ESM-only `dax`, which every suite that
+  imports projen loads. Running `npx jest` directly needs the same variable,
+  and **Node >= 24.9** (jest only supports `require(esm)` there; on 22.x it fails
+  with "Must use import to load ES Module"). CI runs `workflowNodeVersion` 24.18.0.
 
 Key test scenarios:
 - Minimal configuration
