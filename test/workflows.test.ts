@@ -88,10 +88,106 @@ describe("build and packaging agree on a commit", () => {
     }
   });
 
-  test("self-mutation still uses the branch, since it pushes to it", () => {
-    const checkout = workflow.jobs["self-mutation"].steps.find(
-      (s: { uses?: string }) => (s.uses ?? "").includes("actions/checkout")
+  test("self-mutation is no longer a job of the build workflow", () => {
+    expect(workflow.jobs["self-mutation"]).toBeUndefined();
+  });
+});
+
+describe("self-mutation runs in its own workflow", () => {
+  // projen >=0.104.29 (projen#5065) moved the job out of build.yml into a
+  // workflow triggered by the build's completion.
+  const snapshot = synthSnapshot(getProject());
+  const build = parseYaml(snapshot[".github/workflows/build.yml"]);
+  const workflow = parseYaml(snapshot[".github/workflows/self-mutation.yml"]);
+  const job = workflow.jobs["self-mutation"];
+  const steps: { name?: string; uses?: string; run?: string; with?: any }[] =
+    job.steps;
+
+  test("it is triggered by the build workflow, by name", () => {
+    expect(workflow.on.workflow_run.workflows).toEqual([build.name]);
+  });
+
+  test("only a failed build can trigger it, and the build fails on a mutation", () => {
+    // The trigger keys on the build's conclusion, so a mutation that stopped
+    // failing the build would silently never be pushed back.
+    expect(workflow.jobs.check.if).toContain(
+      "github.event.workflow_run.conclusion == 'failure'"
     );
-    expect(checkout.with.ref).toBe("${{ github.event.pull_request.head.ref }}");
+    expect(
+      build.jobs.build.steps.find(
+        (s: { name?: string }) => s.name === "Fail build on mutation"
+      )?.run
+    ).toContain("exit 1");
+  });
+
+  test("forks are not allowed to self-mutate", () => {
+    expect(workflow.jobs.check.if).toContain(
+      "github.event.workflow_run.head_repository.full_name == github.repository"
+    );
+    const checkout = steps.find((s) =>
+      (s.uses ?? "").includes("actions/checkout")
+    )!;
+    expect(checkout.with["allow-unsafe-pr-checkout"]).toBeUndefined();
+  });
+
+  test("it checks out the commit the build ran on and pushes with a lease", () => {
+    const checkout = steps.find((s) =>
+      (s.uses ?? "").includes("actions/checkout")
+    )!;
+    expect(checkout.with.ref).toBe("${{ github.event.workflow_run.head_sha }}");
+    const push = steps.find((s) => s.name === "Push changes")!;
+    expect(push.run).toContain("--force-with-lease");
+  });
+
+  // The job has secrets and handles a commit nobody reviewed, so the checkout and
+  // the patch must stay data.
+  test("the apply script comes from the default branch, never from the PR", () => {
+    const names = steps.map((s) => s.name);
+    const fetch = steps.find((s) => s.name === "Fetch trusted patch script")!;
+    expect(fetch.run).toContain(
+      "contents/scripts/apply-self-mutation-patch.js?ref=$GITHUB_WORKFLOW_SHA"
+    );
+    // After the download, so the artifact cannot replace what was fetched.
+    expect(names.indexOf("Fetch trusted patch script")).toBeGreaterThan(
+      names.indexOf("Download patch")
+    );
+    expect(steps.find((s) => s.name === "Apply patch")!.run).toBe(
+      'node "${{ runner.temp }}/self-mutation-trusted/apply-patch.js" "${{ runner.temp }}/self-mutation-patch/repo.patch"'
+    );
+    expect(snapshot["scripts/apply-self-mutation-patch.js"]).toBeDefined();
+    for (const step of steps) {
+      expect(step.run ?? "").not.toMatch(/\.\/|npx|pnpm/);
+    }
+  });
+
+  test("the PR-controlled artifact unpacks away from the trusted script", () => {
+    const download = steps.find((s) => s.name === "Download patch")!;
+    expect(download.with.path).toBe("${{ runner.temp }}/self-mutation-patch");
+  });
+
+  test("the App token is minted last, scoped, and only given to the push", () => {
+    expect(steps.slice(-2).map((s) => s.name)).toEqual([
+      "Generate token",
+      "Push changes",
+    ]);
+    const mint = steps[steps.length - 2];
+    expect(
+      Object.entries(mint.with).filter(([k]) => k.startsWith("permission-"))
+    ).toEqual([
+      ["permission-contents", "write"],
+      ["permission-workflows", "write"],
+    ]);
+    expect(
+      steps
+        .filter((s) => JSON.stringify(s).includes("generate_token.outputs"))
+        .map((s) => s.name)
+    ).toEqual(["Push changes"]);
+    expect(job.permissions).toEqual({ actions: "read", contents: "read" });
+  });
+
+  test("the checkout leaves no credential behind", () => {
+    const checkout = steps.find((s) => s.name === "Checkout")!;
+    expect(checkout.with["persist-credentials"]).toBe(false);
+    expect(checkout.with.token).toBeUndefined();
   });
 });
