@@ -17,6 +17,7 @@ import { LockIssues } from "./src/lock-issues";
 import { UpgradeVulnerableTransitivesScriptFile } from "./src/scripts/upgrade-vulnerable-transitives";
 import { hardenSelfMutationWorkflow } from "./src/self-mutation-patch-step";
 import { UpgradeFailureIssue } from "./src/upgrade-failure-issue";
+import { hardenUpgradePrJob, upgradePrCredentials } from "./src/upgrade-pr-job";
 import { generateRandomCron, Schedule } from "./src/util/random-cron";
 
 // Remember that this is the list used by this repo (cdktn-provider-project) ONLY.
@@ -142,6 +143,7 @@ const project = new cdk.JsiiProject({
     workflowOptions: {
       labels: ["automerge", "auto-approve", "dependencies"],
       schedule: UpgradeDependenciesSchedule.WEEKLY,
+      projenCredentials: upgradePrCredentials(),
     },
   },
   workflowGitIdentity: {
@@ -272,6 +274,7 @@ project.buildWorkflow?.addPostBuildSteps(
 // Keep PR content and the App token apart in the self-mutation workflow. No apply
 // script: this repo's patches are nowhere near git's input limit.
 hardenSelfMutationWorkflow(project.github);
+hardenUpgradePrJob(project);
 
 // Use pinned versions of github actions
 Object.entries(githubActionPinnedVersions).forEach(([name, sha]) => {

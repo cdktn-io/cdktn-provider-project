@@ -45,6 +45,7 @@ import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulner
 import { hardenSelfMutationWorkflow } from "./self-mutation-patch-step";
 import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
+import { hardenUpgradePrJob, upgradePrCredentials } from "./upgrade-pr-job";
 import { generateRandomCron, Schedule } from "./util/random-cron";
 
 export {
@@ -536,6 +537,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
         workflowOptions: {
           labels: ["automerge", "auto-approve", "dependencies"],
           schedule: UpgradeDependenciesSchedule.WEEKLY,
+          projenCredentials: upgradePrCredentials(),
         },
       },
       auditDeps: !isDeprecated,
@@ -1022,6 +1024,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     });
 
     const applyPatchScript = new ApplySelfMutationPatchScriptFile(this, {});
+    hardenUpgradePrJob(this);
     hardenSelfMutationWorkflow(this.github, {
       applyPatchScript: applyPatchScript.path,
     });

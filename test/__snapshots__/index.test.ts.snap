@@ -4407,6 +4407,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -4414,11 +4415,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -8244,6 +8249,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -8251,11 +8257,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -12081,6 +12091,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -12088,11 +12099,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -15919,6 +15934,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -15926,11 +15942,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -19756,6 +19776,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -19763,11 +19784,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
@@ -23611,6 +23636,7 @@ jobs:
         run: '[ "$HAS_CLIENT_ID" = "true" ] || echo "::warning title=GitHub App ID is deprecated::Add the App Client ID as the PROJEN_APP_CLIENT_ID secret."'
         shell: bash
       - name: Set git config safe.directory
+        id: set_git_config_safe_directory
         run: git config --global --add safe.directory $(pwd)
       - name: Generate token
         id: generate_token
@@ -23618,11 +23644,15 @@ jobs:
         with:
           client-id: \${{ secrets.PROJEN_APP_CLIENT_ID || secrets.PROJEN_APP_ID }}
           private-key: \${{ secrets.PROJEN_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
       - name: Checkout
         id: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           ref: main
+          persist-credentials: false
       - name: Download patch
         id: download_patch
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
