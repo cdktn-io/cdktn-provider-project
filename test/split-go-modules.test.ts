@@ -274,6 +274,20 @@ type X interface{}
   const read = (...p: string[]) =>
     fs.readFileSync(path.join(distGo, ...p), "utf8");
 
+  test("recognises jsii's piped doc links", () => {
+    setup();
+    for (const pkg of ["ec2instance", "dataawsccec2instance", "s3bucket"]) {
+      const file = path.join(distGo, "awscc", pkg, "Main.go");
+      const text = fs.readFileSync(file, "utf8");
+      const piped = text.replace(/(\{@link \S+) (\w+\})/, "$1 | $2");
+      expect(piped).not.toEqual(text);
+      fs.writeFileSync(file, piped);
+    }
+    const res = split();
+    expect(res.stderr).toEqual("");
+    expect(fs.readdirSync(distGo).sort()).toEqual(["awscc", "ec2", "s3"]);
+  });
+
   test("moves resource packages into one module per group", () => {
     setup();
     const res = split();

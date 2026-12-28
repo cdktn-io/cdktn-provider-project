@@ -103,6 +103,23 @@ describe(SCRIPT, () => {
     expect(read("s3Bucket.go.md")).toContain(`import "${MOD}/s3/v2/s3bucket"`);
   });
 
+  test("recognises jsii's piped doc links", () => {
+    for (const f of fs.readdirSync(docs)) {
+      const file = path.join(docs, f);
+      fs.writeFileSync(
+        file,
+        fs
+          .readFileSync(file, "utf8")
+          .replace(/(\{@link \S+) (\w+\})/g, "$1 | $2")
+      );
+    }
+    expect(read("s3Bucket.go.md")).toContain("/x | awscc_s3_bucket}");
+    const res = run();
+    expect(res.stderr).toEqual("");
+    expect(res.stdout).toContain("in 3 of 5 Go docs pages");
+    expect(read("s3Bucket.go.md")).toContain(`import "${MOD}/s3/v2/s3bucket"`);
+  });
+
   test("leaves the base module and other languages alone", () => {
     expect(run().status).toEqual(0);
     expect(read("provider.go.md")).toContain(

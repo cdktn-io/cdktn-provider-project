@@ -35,8 +35,9 @@ const path = require("path");
 const { MAPPING_FILE, loadMapping, resolve } = require("./go-module-groups.js");
 
 const GO = ${JSON.stringify(this.go)};
+// jsii emits "{@link url text}" up to at least 5.9.57 and "{@link url | text}" by 5.9.67.
 const DOC_LINK =
-  /Represents a \{@link https:\/\/registry\.terraform\.io\/providers\/[^\s/]+\/[^\s/]+\/[^\s/]+\/docs\/[a-z-]+\/\S+ ([a-z0-9_]+)\}/;
+  /Represents a \{@link https:\/\/registry\.terraform\.io\/providers\/[^\s/]+\/[^\s/]+\/[^\s/]+\/docs\/[a-z-]+\/\S+ (?:\| )?([a-z0-9_]+)\}/;
 
 function fail(msg) {
   console.error("rewrite-go-docs: " + msg);
