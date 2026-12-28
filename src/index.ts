@@ -798,6 +798,15 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     new LockIssues(this);
 
     if (!isDeprecated) {
+      // Transitive advisories never move otherwise, and `auditDeps` fails the
+      // build on them. See the component.
+      const transitivesScript = new UpgradeVulnerableTransitivesScriptFile(
+        this,
+        {
+          minimumReleaseAgeMinutes: COOLDOWN_DAYS * 24 * 60,
+          auditLevel: AUDIT_LEVEL,
+        }
+      );
       const upgradeScript = new CheckForUpgradesScriptFile(this, {
         providerVersion,
         fqproviderName,
@@ -809,6 +818,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
         // projen's own resolution (workflowNodeVersion ?? minNodeVersion), so
         // this hand-built workflow matches the ones projen generates.
         nodeVersion: this.nodeVersion,
+        refreshTransitivesScriptPath: transitivesScript.path,
       });
       new AlertOpenPrs(this, {
         slackWebhookUrl: "${{ secrets.ALERT_PRS_SLACK_WEBHOOK_URL }}",
@@ -816,15 +826,6 @@ export class CdktnProviderProject extends cdk.JsiiProject {
       });
       new Dependabot(this);
 
-      // Transitive advisories never move otherwise, and `auditDeps` fails the
-      // build on them. See the component.
-      const transitivesScript = new UpgradeVulnerableTransitivesScriptFile(
-        this,
-        {
-          minimumReleaseAgeMinutes: COOLDOWN_DAYS * 24 * 60,
-          auditLevel: AUDIT_LEVEL,
-        }
-      );
       // post-upgrade: runs after `pnpm exec projen`, and only moves the lockfile.
       this.tasks
         .tryFind("post-upgrade")

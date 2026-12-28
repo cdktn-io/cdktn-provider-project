@@ -21,6 +21,12 @@ interface ProviderUpgradeOptions {
    * explicitly; dropping it should fail to compile, not silently fall back.
    */
   nodeVersion: string | undefined;
+  /**
+   * Script that refreshes audit-flagged transitives in the lockfile. Without
+   * it the PR inherits main's lockfile and fails the build's audit gate until
+   * the weekly dependency upgrade lands.
+   */
+  refreshTransitivesScriptPath: string;
 }
 /**
  * Checks for new versions of the given provider and creates a PR with an upgrade change if there are changes.
@@ -102,6 +108,13 @@ export class ProviderUpgrade {
         if: newerVersionAvailable,
         id: "current_version",
         run: `echo "value=$(jq -r '(.cdktn // .cdktf).provider.version' package.json)" >> $GITHUB_OUTPUT`,
+      },
+      {
+        // Before fetch, so the bindings come from the toolchain the PR ships.
+        // Only moves pnpm-lock.yaml, and never fails the job.
+        name: "Refresh audit-flagged transitives",
+        if: newerVersionAvailable,
+        run: `node ./${options.refreshTransitivesScriptPath}`,
       },
       {
         run: "pnpm run fetch",
