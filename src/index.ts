@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import assert = require("assert");
 import { pascalCase } from "change-case";
-import { Component, TextFile, cdk, github, JsonPatch } from "projen";
+import { Component, TextFile, TaskStep, cdk, github, JsonPatch } from "projen";
 import { JobStep } from "projen/lib/github/workflows-model";
 import {
   NodePackageManager,
@@ -42,6 +42,10 @@ import {
   SPLIT_GO_MODULES_SCRIPT,
   SplitGoModulesScriptFile,
 } from "./scripts/split-go-modules";
+import {
+  STRUCT_REGISTRY_BUMP_SCRIPT,
+  StructRegistryBumpScriptFile,
+} from "./scripts/struct-registry-bump";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
 import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
 import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
@@ -254,12 +258,13 @@ export interface CdktnProviderProjectOptions extends cdk.JsiiProjectOptions {
    * on the `fetch` task.
    *
    * `fetch` also keeps `struct-registry.txt`, so a struct keeps its
-   * List/OutputReference classes across provider releases, and the build
-   * fails unless that file covers `src/` and keeps every name the last
-   * release had.
+   * List/OutputReference classes across provider releases, and `build`
+   * (pre-compile) fails unless that file covers `src/` and keeps every name
+   * the last release had.
    *
-   * Changes the generated API, so turning it on or off is a major release.
-   * Needs cdktn >= 0.25.3.
+   * Changes the generated API, so turning it on or off releases a major,
+   * whatever the commit type, as does a registry reset. Delete
+   * `struct-registry.txt` when turning it off. Needs cdktn >= 0.25.3.
    *
    * @default - no dedup
    */
@@ -953,6 +958,20 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     this.gitignore.include(`/docs/*.md`);
     this.annotateGenerated(`/docs/*.md`);
 
+    // A struct dedup opt-in, opt-out or reset is breaking whatever the commits
+    // say: BUMP_TYPE overrides their suggested bump in both bump tasks.
+    new StructRegistryBumpScriptFile(this);
+    const structRegistryBump: TaskStep = {
+      exec: `node ${STRUCT_REGISTRY_BUMP_SCRIPT}`,
+      outputEnv: "BUMP_TYPE",
+    };
+    const bumpTask = this.tasks.tryFind("bump")!;
+    const applyBump = bumpTask.steps.findIndex(
+      (s) => s.builtin === "release/apply-version-bump"
+    );
+    assert(applyBump >= 0, "apply-version-bump step not found in bump task");
+    bumpTask.insertStep(applyBump, structRegistryBump);
+
     // Setting the version in package.json so the golang docs have the correct version
     const unconditionalBump = this.addTask("unconditional-bump", {
       description: "Set the version in package.json to the current version",
@@ -983,6 +1002,7 @@ export class CdktnProviderProject extends cdk.JsiiProject {
           builtin: "release/suggest-version-bump",
           outputEnv: "SUGGESTED_BUMP",
         },
+        structRegistryBump,
         { builtin: "release/apply-version-bump" },
       ],
       env: {

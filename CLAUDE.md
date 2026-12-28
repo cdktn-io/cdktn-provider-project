@@ -73,7 +73,7 @@ Each file in `src/` adds specific functionality to generated provider projects:
 Compares current provider version against Terraform Registry to detect new releases.
 
 **`src/scripts/should-release.ts`**
-Determines if a release is needed by comparing `version.json` against the last git tag.
+Determines if a release is needed by comparing the provider version, the `cdktn` peer and `struct-registry.txt` against the last git tag.
 
 ### Key Workflow Patterns
 
@@ -87,7 +87,7 @@ Determines if a release is needed by comparing `version.json` against the last g
 
 **Release Flow:**
 1. Build workflow runs on every push
-2. `should-release.js` compares `src/version.json` against git tags
+2. `should-release.js` compares the provider version, the `cdktn` peer and `struct-registry.txt` against the last tag
 3. If changes detected, release workflow publishes to all package registries
 4. Custom `unconditional-bump` task sets version in package.json for Go docs
 

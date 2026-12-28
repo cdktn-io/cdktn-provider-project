@@ -12,6 +12,7 @@ import {
   CHECK_STRUCT_REGISTRY_SCRIPT,
   CheckStructRegistryScriptFile,
   STRUCT_REGISTRY_FILE,
+  STRUCT_REGISTRY_RESET_ENV,
 } from "./scripts/check-struct-registry";
 import { StructDedupOptions } from "./struct-dedup";
 
@@ -91,6 +92,17 @@ export class CdktfConfig {
         })
       );
       project.npmignore?.exclude(`/${STRUCT_REGISTRY_FILE}`);
+      // A repo variable, so a deliberate reset passes the PR and release builds.
+      // Each job is named after its workflow.
+      const reset = `\${{ vars.${STRUCT_REGISTRY_RESET_ENV} }}`;
+      for (const name of ["build", "release"]) {
+        project.github
+          ?.tryFindWorkflow(name)
+          ?.file?.addOverride(
+            `jobs.${name}.env.${STRUCT_REGISTRY_RESET_ENV}`,
+            reset
+          );
+      }
     }
 
     project.setScript(
@@ -102,6 +114,8 @@ export class CdktfConfig {
       "should-release",
       `! git diff --exit-code v$(cat version.json | jq -r '.version') ./src ./package.json`
     );
+    // Legacy: nothing runs prebump (pnpm skips pre-scripts) or build-provider, and
+    // both bypass pre-compile, so neither runs check-struct-registry.
     project.setScript(
       "prebump",
       "pnpm run fetch && pnpm run compile && pnpm run commit && pnpm run should-release"
