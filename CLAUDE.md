@@ -91,6 +91,19 @@ Determines if a release is needed by comparing `version.json` against the last g
 3. If changes detected, release workflow publishes to all package registries
 4. Custom `unconditional-bump` task sets version in package.json for Go docs
 
+**Self-Mutation Flow (projen >=0.104.29):**
+1. `build` fails on purpose when the build changed files, and uploads `repo.patch`
+2. A separate `self-mutation.yml` workflow, triggered by `workflow_run` on build
+   completion, checks out the build's `head_sha`, applies the patch with
+   `scripts/apply-self-mutation-patch.js` (chunked, so it gets past `git apply`'s
+   ~1GiB limit) and pushes with `--force-with-lease`. It has secrets and handles an
+   unreviewed commit, so nothing from the PR may run in it: the script is fetched
+   from the default branch, and the App token is minted last and only given to the
+   push. `src/self-mutation-patch-step.ts` reworks projen's job to guarantee this
+3. The push triggers a fresh build; only `build` and `package-*` are required checks
+- `workflow_run` workflows run from the **default branch**, so a PR cannot
+  self-mutate until `self-mutation.yml` is on that repo's `main`
+
 **Memory Management:**
 - Default GitHub runners: 7GB (heap limit 6656 MiB, ~6.5GB)
 - Custom runners: 32GB advertised, but only **~24GB usable** -- Depot reserves 8GB

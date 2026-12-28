@@ -43,7 +43,7 @@ import {
   SplitGoModulesScriptFile,
 } from "./scripts/split-go-modules";
 import { UpgradeVulnerableTransitivesScriptFile } from "./scripts/upgrade-vulnerable-transitives";
-import { replaceApplySelfMutationPatchStep } from "./self-mutation-patch-step";
+import { hardenSelfMutationWorkflow } from "./self-mutation-patch-step";
 import { StructDedupMode, StructDedupOptions } from "./struct-dedup";
 import { UpgradeFailureIssue } from "./upgrade-failure-issue";
 import { generateRandomCron, Schedule } from "./util/random-cron";
@@ -110,14 +110,14 @@ const MINIMUM_RELEASE_AGE_EXCLUDE = ["@cdktn/*", "cdktn", "cdktn-cli"];
  * minor's `.0` always leaves matured versions in range and relaxes nothing -- the
  * cooldown still decides which one lands.
  *
- * Ceiling one patch up: this class rewrites a step inside projen's private
+ * Ceiling one patch up: this class rewrites the steps of projen's private
  * self-mutation job, so a repo resolving a projen we never compiled against runs
  * our code against a shape we never saw. Both looser bounds were corrected the hard
  * way -- `<major+1>` admitted 0.105, which dropped an API this file uses (32 of 33
  * repos, 2026-11-30), and `<minor+1>` admitted 0.104.29, which moved that job into
  * its own workflow in a patch release (projen#5065; datadog and the template sync,
- * 2026-12-09). cdktn-provider-project#82 tracks supporting the new layout -- until
- * then this bound is a freeze, not a safety net.
+ * 2026-12-09). That layout is supported since #82; the bound stays so the next
+ * such move fails a deliberate bump here rather than the fleet's synth.
  *
  * Both ends come from our own declared peer floor, not from
  * `require("projen/package.json")`: that resolves in the *consumer* at synth time,
@@ -1006,9 +1006,10 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     // commit, and the resulting package reports success against that older sha.
     // Pin build to the same immutable commit.
     //
-    // self-mutation deliberately stays on head.ref -- it pushes a commit back to
-    // the branch, which a detached checkout cannot do. A stale patch there fails
-    // loudly instead of mixing commits silently.
+    // self-mutation is unaffected: since projen 0.104.29 it is its own workflow
+    // (see hardenSelfMutationWorkflow below), which checks out the build
+    // run's head_sha and pushes with --force-with-lease, so a branch that moved
+    // since the build rejects the push instead of mixing commits.
     (this.buildWorkflow as any).workflow.file.addOverride(
       "jobs.build.steps.0.with.ref",
       "${{ github.event.pull_request.head.sha }}"
@@ -1020,10 +1021,9 @@ export class CdktnProviderProject extends cdk.JsiiProject {
     });
 
     const applyPatchScript = new ApplySelfMutationPatchScriptFile(this, {});
-    replaceApplySelfMutationPatchStep(
-      (this.buildWorkflow as any).workflow,
-      `node ./${applyPatchScript.path} "\${{ runner.temp }}/repo.patch"`
-    );
+    hardenSelfMutationWorkflow(this.github, {
+      applyPatchScript: applyPatchScript.path,
+    });
 
     new CopyrightHeaders(this);
     if (!isDeprecated) {

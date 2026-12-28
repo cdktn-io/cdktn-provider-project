@@ -3,87 +3,163 @@
  * SPDX-License-Identifier: MPL-2.0
  */
 
-import { replaceApplySelfMutationPatchStep } from "../src/self-mutation-patch-step";
+import { hardenSelfMutationWorkflow } from "../src/self-mutation-patch-step";
 
-const RUN =
-  'node ./scripts/apply-self-mutation-patch.js "${{ runner.temp }}/repo.patch"';
+const TOKEN = "${{ steps.generate_token.outputs.token }}";
 
 /**
- * projen's layout as of the version this package is pinned to. The shapes below
- * are what the asserts are checking for; drift in any of them is what took
- * datadog and the template sync down on 2026-12-09 (projen#5065 moved the whole
- * job into its own workflow in a patch release).
+ * projen's layout as of the version this package is pinned to: since 0.104.29
+ * (projen#5065) the job lives in its own `self-mutation` workflow, found through
+ * the `GitHub` component. The shapes below are what the asserts are checking
+ * for; drift in any of them is what took datadog and the template sync down on
+ * 2026-12-09, when that move landed in a patch release.
  */
-function buildWorkflow(steps: any[] = [defaultApplyPatchStep()]) {
-  const jobs: Record<string, any> = { "self-mutation": { steps } };
-  // projen's `get jobs()` returns a shallow copy, which is why mutating a step
-  // in place lands at synth. Model that, not a plain property.
-  return {
-    get jobs() {
-      return { ...jobs };
+function projenSteps(): any[] {
+  return [
+    { name: "Download patch", with: { path: "${{ runner.temp }}" } },
+    ...setupSteps(),
+    { name: "Checkout", with: { token: TOKEN, ref: "sha" } },
+    { name: "Apply patch", run: "git apply ${{ runner.temp }}/repo.patch" },
+    { name: "Set git identity", run: "git config" },
+    {
+      name: "Push changes",
+      run: "git add .\ngit push origin",
+      env: { A: "b" },
     },
+  ];
+}
+
+function setupSteps(): any[] {
+  return [
+    {
+      name: "Generate token",
+      uses: "actions/create-github-app-token@v3",
+      with: { "app-id": "id" },
+    },
+  ];
+}
+
+function fakeGithub(steps = projenSteps(), setup = setupSteps()) {
+  const jobs: Record<string, any> = {
+    "self-mutation": { permissions: { actions: "read" }, steps },
+  };
+  const workflow = {
+    projenCredentials: { setupSteps: setup },
+    getJob: (id: string) => jobs[id],
+    updateJob: (id: string, job: any) => {
+      jobs[id] = job;
+    },
+  };
+  return {
+    jobs,
+    tryFindWorkflow: (name: string) =>
+      name === "self-mutation" ? workflow : undefined,
   };
 }
 
-function defaultApplyPatchStep() {
-  return {
-    name: "Apply patch",
-    run: 'git apply ${{ runner.temp }}/repo.patch || echo "Empty patch. Skipping."',
-  };
+/** projen's steps with one of them changed. */
+function withStep(name: string, change: object) {
+  return projenSteps().map((s) => (s.name === name ? { ...s, ...change } : s));
 }
 
-test("the Apply patch step is rewritten in place", () => {
-  const workflow = buildWorkflow();
+test("without a script the patch is applied by git itself", () => {
+  const gh = fakeGithub();
 
-  replaceApplySelfMutationPatchStep(workflow, RUN);
+  hardenSelfMutationWorkflow(gh);
 
-  expect(workflow.jobs["self-mutation"].steps[0].run).toBe(RUN);
-});
-
-test("a relocated self-mutation job fails the synth loudly", () => {
-  // projen 0.104.29+: the job is no longer a job of the build workflow.
-  const workflow = {
-    get jobs() {
-      return {};
-    },
-  };
-
-  expect(() => replaceApplySelfMutationPatchStep(workflow, RUN)).toThrow(
-    "self-mutation job not found in the build workflow"
-  );
-});
-
-test("a renamed Apply patch step fails the synth loudly", () => {
-  const workflow = buildWorkflow([
-    { name: "Apply the patch", run: "git apply" },
+  const steps = gh.jobs["self-mutation"].steps;
+  expect(steps.map((s: any) => s.name)).toEqual([
+    "Download patch",
+    "Checkout",
+    "Apply patch",
+    "Set git identity",
+    "Generate token",
+    "Push changes",
   ]);
+  expect(steps[2].run).toMatch(/^git apply /);
+});
 
-  expect(() => replaceApplySelfMutationPatchStep(workflow, RUN)).toThrow(
-    "Apply patch step not found in self-mutation job"
+test("every credential setup step moves behind the apply, in order", () => {
+  // projen 0.105 adds a check step ahead of the token step.
+  const setup = [{ name: "Check GitHub App credentials" }, ...setupSteps()];
+  const steps = projenSteps();
+  steps.splice(1, 1, ...setup);
+  const gh = fakeGithub(steps, setup);
+
+  hardenSelfMutationWorkflow(gh);
+
+  expect(
+    gh.jobs["self-mutation"].steps.slice(-3).map((s: any) => s.name)
+  ).toEqual(["Check GitHub App credentials", "Generate token", "Push changes"]);
+});
+
+test("a personal access token is only handed to the push", () => {
+  const steps = withStep("Checkout", { with: { token: "PAT" } }).filter(
+    (s) => s.name !== "Generate token"
+  );
+  const gh = fakeGithub(steps, []);
+
+  hardenSelfMutationWorkflow(gh);
+
+  const holders = gh.jobs["self-mutation"].steps.filter((s: any) =>
+    JSON.stringify(s).includes("PAT")
+  );
+  expect(holders.map((s: any) => s.name)).toEqual(["Push changes"]);
+});
+
+test("a missing self-mutation workflow fails the synth loudly", () => {
+  // projen <=0.104.28 had the job inline in build.yml, with no workflow of its
+  // own; a future projen moving it again would look the same from here.
+  expect(() =>
+    hardenSelfMutationWorkflow({ tryFindWorkflow: () => undefined })
+  ).toThrow("self-mutation workflow not found");
+  expect(() => hardenSelfMutationWorkflow(undefined)).toThrow(
+    "self-mutation workflow not found"
   );
 });
 
-test("an Apply patch step that stopped running git apply fails the synth loudly", () => {
-  const workflow = buildWorkflow([
-    { name: "Apply patch", run: "git am ${{ runner.temp }}/repo.patch" },
-  ]);
+test("a renamed self-mutation job fails the synth loudly", () => {
+  const gh = fakeGithub();
+  delete gh.jobs["self-mutation"];
 
-  expect(() => replaceApplySelfMutationPatchStep(workflow, RUN)).toThrow(
-    "no longer runs git apply"
+  expect(() => hardenSelfMutationWorkflow(gh)).toThrow(
+    "self-mutation job not found in the self-mutation workflow"
   );
 });
 
-test("a deep-copying jobs getter fails the synth loudly", () => {
-  // The asserts above would all pass while the generated workflow silently kept
-  // projen's own `git apply` -- the one failure mode they cannot see.
-  const steps = [defaultApplyPatchStep()];
-  const workflow = {
-    get jobs() {
-      return { "self-mutation": { steps: steps.map((s) => ({ ...s })) } };
-    },
-  };
+test.each([
+  "Download patch",
+  "Checkout",
+  "Apply patch",
+  "Set git identity",
+  "Push changes",
+])("a renamed %s step fails the synth loudly", (name) => {
+  const gh = fakeGithub(withStep(name, { name: "Something else" }));
 
-  expect(() => replaceApplySelfMutationPatchStep(workflow, RUN)).toThrow(
-    "no longer affects the synthesized workflow"
+  expect(() => hardenSelfMutationWorkflow(gh)).toThrow(
+    `${name} step not found in self-mutation job`
   );
+});
+
+test("a step we have never looked at fails the synth loudly", () => {
+  const gh = fakeGithub([...projenSteps(), { name: "New", run: "./x.sh" }]);
+
+  expect(() => hardenSelfMutationWorkflow(gh)).toThrow(
+    "Unexpected steps in self-mutation job"
+  );
+});
+
+test.each([
+  [
+    "Apply patch",
+    { run: "git am ${{ runner.temp }}/repo.patch" },
+    "no longer runs git apply",
+  ],
+  ["Download patch", { with: { path: "." } }, "no longer runs git apply"],
+  ["Checkout", { with: { ref: "sha" } }, "no longer carries the push token"],
+  ["Push changes", { run: "./push.sh" }, "no longer runs a single git push"],
+])("a changed %s step fails the synth loudly", (name, change, message) => {
+  const gh = fakeGithub(withStep(name, change));
+
+  expect(() => hardenSelfMutationWorkflow(gh)).toThrow(message);
 });

@@ -84,6 +84,8 @@ export function directorySnapshot(
     cwd: root,
     nodir: true,
     dot: true,
+    // glob defaults to the platform separator; snapshot keys are POSIX everywhere
+    posix: true,
   }); // returns relative file paths with POSIX separators
 
   for (const file of files) {
