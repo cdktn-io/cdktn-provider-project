@@ -835,10 +835,41 @@ test("a failed upgrade run opens an issue instead of failing silently", () => {
   // No checkout: `gh` has no remote to infer the repo from, and a checkout
   // failure is one of the failures this has to be able to report.
   expect(step.env.GH_REPO).toBe("${{ github.repository }}");
-  // Deduplicated on the label, so a persistent failure files one issue.
   expect(step.run).toContain("gh issue list --label failed-upgrade");
   expect(step.run).toContain("gh issue create");
 });
+
+test("an open failure issue tracks the upgrade's current state", () => {
+  const snapshot = synthSnapshot(getProject());
+  const workflow = parseYaml(snapshot[".github/workflows/upgrade-main.yml"]);
+  const job = workflow.jobs.upgrade_failure_issue;
+  const run: string = job.steps[0].run;
+
+  // Deduplicating on an open issue is only safe if something closes it. Nothing
+  // did until 2026-12-29: acme filed one issue on 2026-11-23, then failed four
+  // more Mondays -- the projen 0.105 breakage included -- and filed nothing,
+  // because the dedup saw its own five-week-old issue and skipped.
+  expect(job.if).toContain("needs.upgrade.result == 'success'");
+  expect(step0Env(job).UPGRADE_RESULT).toBe("${{ needs.upgrade.result }}");
+  expect(run).toContain("gh issue close");
+  // A repeat failure leaves a trace rather than skipping, so a long outage and a
+  // stale issue stop looking identical.
+  expect(run).toContain("gh issue comment");
+
+  // `cancelled` and `skipped` must not close anything -- neither says the
+  // upgrade is healthy.
+  expect(job.if).not.toContain("cancelled");
+  expect(job.if).not.toContain("needs.upgrade.result != 'failure'");
+
+  // Actions runs this with `bash -e`, so an aborting lookup is the failure mode
+  // being fixed. Both reads degrade toward over-reporting instead.
+  expect(run).toContain("--force || true");
+  expect(run).toMatch(/gh issue list[^\n]*\|\| true\)/);
+});
+
+function step0Env(job: { steps: { env: Record<string, string> }[] }) {
+  return job.steps[0].env;
+}
 
 test("the notification job cannot reach the upgrade job's privileges", () => {
   const snapshot = synthSnapshot(getProject());
