@@ -21,9 +21,15 @@ import { javascript, JsonPatch } from "projen";
  * with no checkout `gh` has no remote to infer from, and a checkout failure is
  * exactly one of the failures this needs to report.
  *
- * Deduplicated on the label so a persistent failure files one issue, not one per
- * run. The label is created here because repo labels are provisioned out-of-band
- * by cdktn-repository-manager and `gh issue create` rejects an unknown one.
+ * An open `failed-upgrade` issue means "currently broken", which is what makes
+ * deduplicating on it safe: a persistent failure comments rather than filing one
+ * issue per run, and a success closes the issue out. Dedup alone is a trap --
+ * until 2026-12-29 nothing closed these, so the first failure consumed the alert
+ * and every later one was silent. acme filed one issue on 2026-11-23 and then
+ * failed four more Mondays, the projen 0.105 breakage among them, in silence.
+ *
+ * The label is created here because repo labels are provisioned out-of-band by
+ * cdktn-repository-manager and `gh issue list --label` rejects an unknown one.
  */
 export class UpgradeFailureIssue {
   constructor(project: javascript.NodeProject) {
@@ -33,24 +39,45 @@ export class UpgradeFailureIssue {
 
     workflow?.patch(
       JsonPatch.add("/jobs/upgrade_failure_issue", {
-        name: "Report a failed upgrade",
+        name: "Track upgrade failures",
         needs: "upgrade",
-        // always(), or a failed `upgrade` would skip this with it.
-        if: "${{ always() && needs.upgrade.result == 'failure' && github.event_name == 'schedule' }}",
+        // always(), or a failed `upgrade` would skip this with it. Success is in
+        // scope too -- that is what closes the issue; `cancelled` and `skipped`
+        // deliberately are not, since neither says the upgrade is healthy.
+        if: "${{ always() && github.event_name == 'schedule' && (needs.upgrade.result == 'failure' || needs.upgrade.result == 'success') }}",
         "runs-on": "ubuntu-latest",
         permissions: { issues: "write" },
         steps: [
           {
-            name: "Create issue on failure",
+            name: "Open, update or close the failure issue",
             env: {
               GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}",
               GH_REPO: "${{ github.repository }}",
               RUN_URL:
                 "https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+              UPGRADE_RESULT: "${{ needs.upgrade.result }}",
             },
             run: [
-              "gh label create failed-upgrade --color B60205 --description 'A scheduled dependency upgrade run failed' --force",
-              'if [ "$(gh issue list --label failed-upgrade --state open --limit 1 --json number --jq length)" = "0" ]; then',
+              "set -euo pipefail",
+              // Both tolerate failure, because Actions runs this with `bash -e`
+              // and an alert that aborts on a transient API blip is the thing
+              // being fixed. Degrade toward over-reporting: an empty `open` files
+              // a possibly-duplicate issue, which is noisy but visible, and the
+              // create below still fails the job loudly if the label is missing
+              // for real.
+              "gh label create failed-upgrade --color B60205 --description 'A scheduled dependency upgrade run failed' --force || true",
+              "open=$(gh issue list --label failed-upgrade --state open --limit 1 --json number --jq '.[0].number // empty' || true)",
+              'if [ "$UPGRADE_RESULT" = "success" ]; then',
+              // Nothing to do on the common path: most weeks are green and no
+              // issue is open, so this costs one list call.
+              '  if [ -n "$open" ]; then',
+              '    gh issue close "$open" --comment "Resolved: the scheduled upgrade succeeded. $RUN_URL"',
+              "  fi",
+              'elif [ -n "$open" ]; then',
+              // Comment rather than skip. A five-week-old issue and a five-week-old
+              // outage looked identical before; now the issue grows a line a week.
+              '  gh issue comment "$open" --body "Failed again: $RUN_URL"',
+              "else",
               '  gh issue create --label failed-upgrade --title "Dependency upgrade failed" --body "The scheduled dependency upgrade run failed: $RUN_URL"',
               "fi",
             ].join("\n"),
